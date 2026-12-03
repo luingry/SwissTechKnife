@@ -308,14 +308,19 @@ namespace SwissTechKnife.Modules
             using (DrawingContext dc = visual.RenderOpen())
             {
                 double radius = size * 0.27;
-                dc.DrawRoundedRectangle(item.TileBrush, null, new Rect(0, 0, size, size), radius, radius);
+                var bounds = new Rect(0, 0, size, size);
                 if (item.IconImage != null)
                 {
-                    double inset = size * 0.16;
-                    dc.DrawImage(item.IconImage, new Rect(inset, inset, size - 2 * inset, size - 2 * inset));
+                    // Full-bleed tile image: fill the whole icon, rounded like the tile.
+                    var clip = new RectangleGeometry(bounds, radius, radius);
+                    clip.Freeze();
+                    dc.PushClip(clip);
+                    dc.DrawImage(item.IconImage, bounds);
+                    dc.Pop();
                 }
                 else
                 {
+                    dc.DrawRoundedRectangle(item.TileBrush, null, bounds, radius, radius);
                     double inset = size * 0.2;
                     double scale = (size - 2 * inset) / 24.0;
                     var pen = new Pen(item.AccentBrush, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };

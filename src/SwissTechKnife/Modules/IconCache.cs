@@ -19,6 +19,7 @@ namespace SwissTechKnife.Modules
         private const string Source = "Icons";
         private const int DecodeSize = 128;
         private readonly string _directory;
+        private readonly System.Collections.Generic.HashSet<string> _fresh = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
 
         public IconCache(HostPaths paths)
         {
@@ -39,6 +40,7 @@ namespace SwissTechKnife.Modules
                 else
                 {
                     bytes = await CatalogClient.ReadAllAsync(uri, cancellationToken).ConfigureAwait(false);
+                    lock (_fresh) { _fresh.Add(file); }
                     await Task.Run(() =>
                     {
                         Directory.CreateDirectory(_directory);
@@ -50,6 +52,35 @@ namespace SwissTechKnife.Modules
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
                 Log.Warn(Source, "Icon unavailable " + uri + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Downloads the icon again, once per session, so a changed catalog image replaces the cached copy.
+        /// Returns the new image when it changed, otherwise null.
+        /// </summary>
+        public async Task<ImageSource> RefreshAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            string file = Path.Combine(_directory, Key(uri) + ".png");
+            lock (_fresh)
+            {
+                if (!_fresh.Add(file)) return null;
+            }
+            try
+            {
+                byte[] bytes = await CatalogClient.ReadAllAsync(uri, cancellationToken).ConfigureAwait(false);
+                return await Task.Run(() =>
+                {
+                    if (File.Exists(file) && System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(file), bytes)) return null;
+                    Directory.CreateDirectory(_directory);
+                    File.WriteAllBytes(file, bytes);
+                    return Decode(bytes);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                Log.Warn(Source, "Icon refresh failed " + uri + ": " + ex.Message);
                 return null;
             }
         }

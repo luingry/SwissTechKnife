@@ -125,6 +125,19 @@ namespace SwissTechKnife.Modules
                     item.IconImage = image;
                 }
             }
+            // Then pick up icons that changed in the catalog since they were cached.
+            foreach (ModuleItem item in Items.ToList())
+            {
+                if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !Uri.TryCreate(catalogUri, item.IconImageUrl, out Uri uri))
+                {
+                    continue;
+                }
+                System.Windows.Media.ImageSource fresh = await _icons.RefreshAsync(uri, CancellationToken.None);
+                if (fresh != null)
+                {
+                    item.IconImage = fresh;
+                }
+            }
         }
 
         /// <summary>Installs, or updates to the catalog version.</summary>

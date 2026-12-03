@@ -6,6 +6,7 @@
     <RootNamespace>SwissTechKnife.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <ProjectReference Include="..\..\src\SwissTechKnife.Core\SwissTechKnife.Core.csproj" />

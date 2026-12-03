@@ -40,6 +40,7 @@ namespace SwissTechKnife.Tests
             Run("Installer download verifies SHA-256 and reuses a verified file", HostDownload);
             Run("Installer download refuses a hash mismatch and keeps nothing", HostDownloadMismatch);
             Run("Every UI string has a pt-BR translation; unknown languages fall back to English", Localization);
+            Run("Catalog tile images are opaque, full-bleed 256 px squares", CatalogTileImages);
 
             Console.WriteLine();
             Console.WriteLine($"{_passed} passed, {_failed} failed");
@@ -105,6 +106,32 @@ namespace SwissTechKnife.Tests
                 Strings.SetLanguage(Strings.English);
             }
             Assert(Strings.Get("Install") == "Install", "English is restored");
+        }
+
+        /// <summary>The rule in docs/DESIGN_SYSTEM.md ("Module tile images"): the host fills the whole tile with the image and rounds
+        /// its corners, so a margin, plate or rounded corner of its own shows as a border. Fix with scripts/normalize-module-icon.ps1.</summary>
+        private static void CatalogTileImages()
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "catalog", "catalog.json"))) dir = Path.GetDirectoryName(dir);
+            Assert(dir != null, "repository catalog found");
+            Catalog catalog = Json.Deserialize<Catalog>(File.ReadAllBytes(Path.Combine(dir, "catalog", "catalog.json")));
+            foreach (CatalogEntry module in catalog.Modules.Where(m => !string.IsNullOrWhiteSpace(m.IconImage)))
+            {
+                string path = Path.Combine(dir, "catalog", module.IconImage.Replace('/', Path.DirectorySeparatorChar));
+                Assert(File.Exists(path), module.Id + ": " + module.IconImage + " exists");
+                using (var image = new System.Drawing.Bitmap(path))
+                {
+                    Assert(image.Width == 256 && image.Height == 256, module.Id + ": 256x256, not " + image.Width + "x" + image.Height);
+                    for (int y = 0; y < image.Height; y += 5)
+                    {
+                        for (int x = 0; x < image.Width; x += 5)
+                        {
+                            Assert(image.GetPixel(x, y).A == 255, module.Id + ": opaque to the edges (transparent at " + x + "," + y + ")");
+                        }
+                    }
+                }
+            }
         }
 
         private static void ModuleIds()

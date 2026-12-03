@@ -59,6 +59,7 @@ Attached properties (`xmlns:ui="clr-namespace:SwissTechKnife.Sdk;assembly=SwissT
 
 - UI chrome: Segoe Fluent Icons glyphs (`Font.Icon`), 14–16 px.
 - Module icons: stroke path on a 24×24 grid (catalog `icon`), 1.8 stroke, round caps, drawn in the module's `accent` over its 15% tint. Keep them to one simple idea.
+- Module tile images (catalog `iconImage`, `catalog/icons/<id>.png`): **256×256 PNG, fully opaque, full-bleed**. The image *is* the tile: its background reaches every edge and corner, with no transparent margin, no plate or rounded corners of its own and no border. The host fills the whole tile with it and rounds the corners itself (radius ≈ 27% of the tile), so anything inside the image that looks like a tile shows as a border. Keep the artwork inside the central ~80% so the rounding never cuts it. `iconBackground` is the image's edge color (older hosts draw it behind the image). Make one from an app icon (rounded plate) or a transparent glyph with `scripts/normalize-module-icon.ps1`; the tests fail on an image that breaks the rule.
 
 ## Layout
 
