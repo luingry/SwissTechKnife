@@ -1,11 +1,18 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.6.0",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.6.0/SwissTechKnife-0.6.0-setup.exe",
-    "sha256": "7b687502c21eec175169dced6584e55071ccd9f129601bf4b9e72fd2d1cdbf41",
-    "size": 6675559,
+    "version": "0.6.1",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.6.1/SwissTechKnife-0.6.1-setup.exe",
+    "sha256": "346cf4b5edc27b32a27165bc3bde3296ecfa6dbc146491b2972fc98f57d53ef6",
+    "size": 6308831,
     "releaseNotes": [
+      {
+        "version": "0.6.1",
+        "date": "2026-12-03",
+        "notes": [
+          "Module icons now fill their whole tile, with no frame around them, in the app and in the notification area."
+        ]
+      },
       {
         "version": "0.6.0",
         "date": "2026-11-24",
