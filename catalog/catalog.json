@@ -320,15 +320,22 @@
       "name": "Tamarillo",
       "tagline": "Drag, hold the shortcut and drop: convert and process files from a wheel.",
       "description": "Hold Ctrl + Alt + Shift while dragging files and a wheel appears under the cursor with everything you can do with them: convert images, audio, video, PDFs and documents, resize, compress, rotate, recognize text, zip and more. Drop on an action and the result appears next to the original, with progress in a discreet notification.\n\nEverything runs on this computer using Windows components; FFmpeg and Office add more formats when installed. While Tamarillo is enabled, closing the window keeps SwissTechKnife in the notification area so the shortcut keeps working.",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "icon": "M11,5.5 A7.5,7.5 0 1 0 18.5,13 L11,13 Z M13.5,10.5 L13.5,3 A7.5,7.5 0 0 1 21,10.5 Z",
       "accent": "#E65A70",
       "iconImage": "icons/tamarillo.png",
       "iconBackground": "#292624",
       "homepage": "https://github.com/luingry/Tamarillo",
-      "package": "https://github.com/luingry/Tamarillo/releases/download/v0.7.0/tamarillo-0.7.0.zip",
+      "package": "https://github.com/luingry/Tamarillo/releases/download/v0.7.1/tamarillo-0.7.1.zip",
       "settings": true,
       "releaseNotes": [
+        {
+          "version": "0.7.1",
+          "date": "2026-12-03",
+          "notes": [
+            "The completion notice and the corner check now leave after 2 seconds, even with the pointer over them. Failures still wait while hovered so the error can be read."
+          ]
+        },
         {
           "version": "0.7.0",
           "date": "2026-12-03",
@@ -417,8 +424,8 @@
           ]
         }
       ],
-      "sha256": "7cfe8e13284d608f540944595a7870637a7a6e1ffc39f1ed4ce4130bce263bae",
-      "size": 242886
+      "sha256": "0fafa4a5a8bd997054598e498a216b26ed8cfb7b17e773af8ae7411ade99c536",
+      "size": 242951
     },
     {
       "id": "kiwindow",
