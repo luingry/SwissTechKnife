@@ -1,5 +1,12 @@
 # Resolved errors
 
+## 2026-12-04 — Store: switching between Available and Installed tabs didn't update the module list
+
+- Symptom: clicking between the Available and Installed tabs left the previous tab's modules on screen; switching to All and then to either tab updated the list.
+- Cause: `ShellViewModel.Tab` called `RefreshLists()` → `_storeView.Refresh()` inside `using (_storeView.DeferRefresh())`. In WPF, `CollectionView.Refresh()` throws `InvalidOperationException` while refresh is deferred, which the `RadioButton.IsChecked` two-way binding silently swallowed. Switching to or from `All` still refreshed on `Dispose()` because `ApplyStoreSections()` mutated `GroupDescriptions` (marking the view dirty); switching between `Available` and `Installed` left `GroupDescriptions` unchanged, so `Dispose()` was a no-op and `RefreshEmptyState()` was skipped too.
+- Solution: dropped `DeferRefresh()` in `ShellViewModel.Tab`. `ApplyStoreSections()` returns whether `GroupDescriptions` changed (which already refreshes `_storeView` once with the new filter); otherwise `RefreshIfChanged` refreshes `_storeView`, and `RefreshEmptyState()` runs after.
+- Avoid: never call `CollectionView.Refresh()` inside its own `DeferRefresh()` block — mutate `GroupDescriptions`/`SortDescriptions`/`Filter` inside `DeferRefresh()`, or refresh outside it.
+
 ## 2026-11-24 — Catalog worker: /releases/latest misses module packages
 
 - Symptom: the first seed of `tools/catalog-worker` recorded `luingry/smoothmice` with no package, so a new SmoothMice module release would never have dispatched the catalog sync.
