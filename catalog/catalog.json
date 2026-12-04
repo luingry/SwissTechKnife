@@ -1,11 +1,18 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.6.1",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.6.1/SwissTechKnife-0.6.1-setup.exe",
-    "sha256": "346cf4b5edc27b32a27165bc3bde3296ecfa6dbc146491b2972fc98f57d53ef6",
-    "size": 6308831,
+    "version": "0.6.2",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.6.2/SwissTechKnife-0.6.2-setup.exe",
+    "sha256": "fcd9747b5fe7b6a81f4b3fbbc84f931da287ba0b09c683ec5bad4853fde60219",
+    "size": 6346809,
     "releaseNotes": [
+      {
+        "version": "0.6.2",
+        "date": "2026-12-04",
+        "notes": [
+          "Fixed switching directly between the Available and Installed tabs in the Modules store."
+        ]
+      },
       {
         "version": "0.6.1",
         "date": "2026-12-03",
