@@ -192,14 +192,16 @@ namespace SwissTechKnife.ViewModels
                     OnPropertyChanged(nameof(IsAllTab));
                     OnPropertyChanged(nameof(IsAvailableTab));
                     OnPropertyChanged(nameof(IsInstalledTab));
-                    // One deferred refresh covers both the section change and the new membership.
-                    using (_storeView.DeferRefresh())
+                    // Changing GroupDescriptions already refreshes _storeView with the new filter;
+                    // only refresh explicitly when staying on a flat tab (Available <-> Installed).
+                    if (ApplyStoreSections())
                     {
-                        ApplyStoreSections();
-                        RefreshLists();
+                        _storeSignature = StoreSignature();
                     }
-                    // IsEmpty is stale until the deferred refresh lands; re-read it now, or the previous
-                    // tab's empty state stays on top of the new list.
+                    else
+                    {
+                        RefreshIfChanged(_storeView, StoreFilter, ref _storeSignature, StoreKey);
+                    }
                     RefreshEmptyState();
                 }
             }
@@ -864,12 +866,12 @@ namespace SwissTechKnife.ViewModels
         }
 
         /// <summary>The All tab splits the list into Installed and Available sections; the other tabs are one list.</summary>
-        private void ApplyStoreSections()
+        private bool ApplyStoreSections()
         {
             bool sectioned = _tab == StoreTab.All;
             if (sectioned == (_storeView.GroupDescriptions.Count > 0))
             {
-                return;
+                return false;
             }
             if (sectioned)
             {
@@ -879,14 +881,19 @@ namespace SwissTechKnife.ViewModels
             {
                 _storeView.GroupDescriptions.Clear();
             }
+            return true;
         }
+
+        private static string StoreKey(ModuleItem item) => (item.IsInstalled ? "+" : "-") + item.Id;
+
+        private string StoreSignature() => string.Join("|", _manager.Items.Where(i => StoreFilter(i)).Select(StoreKey));
 
         private void RefreshLists()
         {
             // Refresh a view only when its membership changed: a refresh regenerates every card,
             // which is visible (entry animations) and costly when, say, a switch just toggled.
             // The store signature carries the install state too: in the All tab installing moves a card up.
-            RefreshIfChanged(_storeView, StoreFilter, ref _storeSignature, i => (i.IsInstalled ? "+" : "-") + i.Id);
+            RefreshIfChanged(_storeView, StoreFilter, ref _storeSignature, StoreKey);
             RefreshIfChanged(_sidebarView, o => ((ModuleItem)o).IsEnabled, ref _sidebarSignature, i => i.Id);
             OnPropertyChanged(nameof(AllCount));
             OnPropertyChanged(nameof(AvailableCount));
