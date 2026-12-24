@@ -726,7 +726,21 @@
       "iconImage": "icons/basilisk-battery.png",
       "iconBackground": "#131112",
       "homepage": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker",
-      "minHostVersion": "0.7.0"
+      "minHostVersion": "0.7.0",
+      "version": "1.1.0",
+      "package": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker/releases/download/v1.1.0/basilisk-battery-1.1.0.zip",
+      "sha256": "1d82dd8dd07b0f989172cf7a8bea23b1f14a56671b72ef536b54318afd328017",
+      "size": 26723,
+      "releaseNotes": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-24",
+          "notes": [
+            "First release as a SwissTechKnife module: the battery percentage of the Basilisk V3 Pro and V3 Pro 35K in the notification area.",
+            "The icon shows a bolt while the mouse is charging, and the page says when no power is reaching it."
+          ]
+        }
+      ]
     }
   ]
 }
