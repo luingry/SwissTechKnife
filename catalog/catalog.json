@@ -707,6 +707,18 @@
           ]
         }
       ]
+    },
+    {
+      "id": "basilisk-battery",
+      "name": "Basilisk Battery",
+      "tagline": "Your Razer Basilisk battery level, in the notification area.",
+      "description": "Shows the battery percentage of a Razer Basilisk V3 Pro or V3 Pro 35K in the notification area, with a bolt while it is charging. The page tells since when the level has been the same and whether power is really reaching the mouse.\n\nIt reads the mouse directly through its USB cable or 2.4 GHz receiver, every 30 seconds, without Synapse and without changing any mouse setting. Bluetooth is not supported.",
+      "icon": "M9,5 L9,3 L15,3 L15,5 M7,5 L17,5 C18.1,5 19,5.9 19,7 L19,19 C19,20.1 18.1,21 17,21 L7,21 C5.9,21 5,20.1 5,19 L5,7 C5,5.9 5.9,5 7,5 Z M13,8.5 L9.5,13.5 L14.5,13.5 L11,18",
+      "accent": "#44D62C",
+      "iconImage": "icons/basilisk-battery.png",
+      "iconBackground": "#131112",
+      "homepage": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker",
+      "minHostVersion": "0.7.0"
     }
   ]
 }

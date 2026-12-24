@@ -147,7 +147,7 @@ async function sync(entry) {
       ...(entry.releaseNotes || []).filter((note) => note.version !== version),
     ];
   }
-  return newer ? `${entry.id} ${previous} -> ${version}` : `${entry.id} ${version} (package re-uploaded)`;
+  return newer ? `${entry.id} ${previous || 'new'} -> ${version}` : `${entry.id} ${version} (package re-uploaded)`;
 }
 
 const text = readFileSync(catalogPath, 'utf8');

@@ -21,6 +21,7 @@ namespace SwissTechKnife.Modules
     /// Notification-area icons of enabled modules whose "Show icon in the notification area" switch is on.
     /// Each icon opens the module on left click (double click opens its <see cref="IModuleWindow"/>, if it declares one); its menu holds "Open &lt;module&gt;" plus the module's own
     /// <see cref="IModuleTrayMenu"/> items, never Exit: the module's enable switch decides whether it runs.
+    /// A running module that implements <see cref="IModuleTrayIcon"/> draws its own image and tooltip.
     /// When the host setting hides module icons, none is shown and <see cref="CreateMenuSection"/> lists every installed
     /// module for the host icon's menu instead.
     /// </summary>
@@ -40,6 +41,7 @@ namespace SwissTechKnife.Modules
             _showDetails = showDetails;
             _iconsHidden = iconsHidden;
             _manager.Changed += OnChanged;
+            _manager.Runtime.InstanceChanged += OnInstanceChanged;
             Sync();
         }
 
@@ -119,6 +121,7 @@ namespace SwissTechKnife.Modules
         public void Dispose()
         {
             _manager.Changed -= OnChanged;
+            _manager.Runtime.InstanceChanged -= OnInstanceChanged;
             foreach (Entry entry in _icons.Values)
             {
                 entry.Dispose();
@@ -127,6 +130,14 @@ namespace SwissTechKnife.Modules
         }
 
         private void OnChanged(object sender, EventArgs e) => Refresh();
+
+        private void OnInstanceChanged(string id)
+        {
+            if (_icons.TryGetValue(id, out Entry entry))
+            {
+                entry.Attach();
+            }
+        }
 
         private void Sync()
         {
@@ -199,7 +210,7 @@ namespace SwissTechKnife.Modules
             _openModule(item.Id);
         }
 
-        /// <summary>One module's icon; follows the module's name and icon image as they change.</summary>
+        /// <summary>One module's icon; follows the module's name and icon image, or its own live image, as they change.</summary>
         private sealed class Entry : IDisposable
         {
             private readonly ModuleItem _item;
@@ -207,21 +218,56 @@ namespace SwissTechKnife.Modules
             private readonly Forms.NotifyIcon _icon;
             private object _renderedFrom;
             private DispatcherTimer _singleClick;
+            private IModuleTrayIcon _live;
 
             public Entry(ModuleItem item, ModuleTrayIcons owner)
             {
                 _item = item;
                 _owner = owner;
                 _icon = new Forms.NotifyIcon();
+                _live = FindLive();
                 Refresh();
                 _icon.Visible = true;
                 _icon.MouseClick += OnMouseClick;
                 _icon.MouseDoubleClick += OnMouseDoubleClick;
                 _item.PropertyChanged += OnItemChanged;
+                if (_live != null)
+                {
+                    _live.TrayIconChanged += OnLiveChanged;
+                }
             }
+
+            /// <summary>The module's instance changed (started, stopped, updated): follow the current one.</summary>
+            public void Attach()
+            {
+                IModuleTrayIcon live = FindLive();
+                if (ReferenceEquals(live, _live))
+                {
+                    return;
+                }
+                if (_live != null)
+                {
+                    _live.TrayIconChanged -= OnLiveChanged;
+                }
+                _live = live;
+                if (_live != null)
+                {
+                    _live.TrayIconChanged += OnLiveChanged;
+                }
+                Refresh();
+            }
+
+            private IModuleTrayIcon FindLive() => _owner._manager.Runtime.Instance(_item.Id) as IModuleTrayIcon;
+
+            private void OnLiveChanged(object sender, EventArgs e) => Refresh();
 
             public void Dispose()
             {
+                if (_live != null)
+                {
+                    _live.TrayIconChanged -= OnLiveChanged;
+                    _live = null;
+                }
                 _singleClick?.Stop();
                 _item.PropertyChanged -= OnItemChanged;
                 _icon.Visible = false;
@@ -239,18 +285,32 @@ namespace SwissTechKnife.Modules
 
             private void Refresh()
             {
+                string text = null;
+                ImageSource image = null;
+                if (_live != null)
+                {
+                    try
+                    {
+                        text = _live.TrayToolTip;
+                        image = _live.CreateTrayImage(IconSize);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(Source, "The live icon of " + _item.Id + " failed", ex);
+                    }
+                }
                 // Tooltips are limited to 63 characters.
-                string name = _item.Name ?? _item.Id;
+                string name = string.IsNullOrEmpty(text) ? _item.Name ?? _item.Id : text;
                 _icon.Text = name.Length > 63 ? name.Substring(0, 63) : name;
 
-                object source = (object)_item.IconImage ?? _item.IconGeometry;
+                object source = (object)image ?? (object)_item.IconImage ?? _item.IconGeometry;
                 if (ReferenceEquals(source, _renderedFrom) && _icon.Icon != null)
                 {
                     return;
                 }
                 _renderedFrom = source;
                 System.Drawing.Icon previous = _icon.Icon;
-                _icon.Icon = Render(_item);
+                _icon.Icon = image != null ? ToIcon(image) : Render(_item);
                 previous?.Dispose();
             }
 
@@ -303,7 +363,7 @@ namespace SwissTechKnife.Modules
         /// <summary>Draws the module's tile (the same look as in the app) at the shell's small icon size.</summary>
         private static System.Drawing.Icon Render(ModuleItem item)
         {
-            int size = Forms.SystemInformation.SmallIconSize.Width;
+            int size = IconSize;
             var visual = new DrawingVisual();
             using (DrawingContext dc = visual.RenderOpen())
             {
@@ -330,6 +390,25 @@ namespace SwissTechKnife.Modules
                     dc.Pop();
                 }
             }
+            return ToIcon(visual, size);
+        }
+
+        private static int IconSize => Forms.SystemInformation.SmallIconSize.Width;
+
+        /// <summary>A module's own image, as it is: no tile, no rounded corners.</summary>
+        private static System.Drawing.Icon ToIcon(ImageSource image)
+        {
+            int size = IconSize;
+            var visual = new DrawingVisual();
+            using (DrawingContext dc = visual.RenderOpen())
+            {
+                dc.DrawImage(image, new Rect(0, 0, size, size));
+            }
+            return ToIcon(visual, size);
+        }
+
+        private static System.Drawing.Icon ToIcon(Visual visual, int size)
+        {
             var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
 

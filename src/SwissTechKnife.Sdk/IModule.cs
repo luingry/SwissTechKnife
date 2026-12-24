@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace SwissTechKnife.Sdk
 {
@@ -63,6 +64,23 @@ namespace SwissTechKnife.Sdk
         /// Return new <c>MenuItem</c>/<c>Separator</c> instances each time (an element can have only one parent).
         /// </summary>
         IEnumerable<Control> CreateTrayMenuItems();
+    }
+
+    /// <summary>
+    /// Optional: the module draws its own notification-area icon (a level, a count, a state) instead of its static tile.
+    /// The host still owns the icon: whether it shows, its clicks and its menu do not change. Everything here is
+    /// called, and must be raised, on the UI thread. Needs SwissTechKnife 0.7.0 (<c>minHostVersion</c> in the catalog).
+    /// </summary>
+    public interface IModuleTrayIcon
+    {
+        /// <summary>Raise when the image or the tooltip changed; the host then reads both again.</summary>
+        event EventHandler TrayIconChanged;
+
+        /// <summary>One line shown on hover, up to 63 characters. Null or empty shows the module's name.</summary>
+        string TrayToolTip { get; }
+
+        /// <summary>The icon at <paramref name="size"/> × <paramref name="size"/> pixels, or null for the module's tile.</summary>
+        ImageSource CreateTrayImage(int size);
     }
 
     /// <summary>
