@@ -1,5 +1,12 @@
 # Resolved errors
 
+## 2026-12-24 — Every module lost its own icon; update checks stopped
+
+- Symptom: after a restart all modules showed the vector icon instead of their own image, and "Check for updates" stayed disabled. `host.log` said nothing at startup; the hourly check logged `UI thread exception` / `TaskCanceledException` from `CatalogClient.ReadAllAsync`.
+- Cause: `raw.githubusercontent.com` publishes four IPv6 addresses and none answered from this network (IPv4 and other IPv6 hosts did). .NET Framework tries addresses one by one, about 20 s each, so the 60 s `HttpClient` timeout ran out before IPv4. That timeout arrives as `TaskCanceledException`, which `catch … when (!(ex is OperationCanceledException))` let through: no fallback to the saved catalog, state stuck on Loading, and no icons, because they load after the catalog.
+- Solution: `CatalogClient.GetAsync` turns a timeout into `HttpRequestException` (only a real cancellation passes through); `Ipv4Fallback` probes both families and skips IPv6 for a host that only answers over IPv4; the first live load shows the saved catalog and cached icons before touching the network.
+- Avoid: `HttpClient` timeouts are `OperationCanceledException`; check `cancellationToken.IsCancellationRequested` before treating one as a cancellation. `curl` working proves nothing here (it races IPv4 and IPv6): reproduce with .NET Framework's `HttpClient`.
+
 ## 2026-12-04 — Store: switching between Available and Installed tabs didn't update the module list
 
 - Symptom: clicking between the Available and Installed tabs left the previous tab's modules on screen; switching to All and then to either tab updated the list.

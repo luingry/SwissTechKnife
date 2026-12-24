@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -22,6 +25,9 @@ namespace SwissTechKnife.Tests
             Run("Catalog entries can require a newer host", MinHostVersion);
             Run("Catalog drops invalid and duplicate entries", CatalogSanitize);
             Run("Catalog package URLs resolve relative to the catalog", PackageUris);
+            Run("Catalog timeout falls back to the saved catalog; a user cancellation does not", CatalogTimeout);
+            Run("Saved catalog loads without the network, only for its own address", CatalogSaved);
+            Run("IPv4 takes over only when IPv6 does not answer", Ipv4TakesOver);
             Run("Install extracts a valid package", InstallValid);
             Run("Install refuses a hash mismatch and leaves nothing behind", InstallHashMismatch);
             Run("Install refuses zip-slip entries", InstallZipSlip);
@@ -288,6 +294,83 @@ namespace SwissTechKnife.Tests
                 var updater = new HostUpdater(sandbox.Paths);
                 Throws<HostUpdateException>(() => updater.DownloadAsync(Release("0.4.0", Sha("original")), new Uri(source), null, CancellationToken.None).GetAwaiter().GetResult(), "mismatch must throw");
                 Assert(!Directory.EnumerateFiles(sandbox.Paths.Downloads).Any(), "nothing kept after a mismatch");
+            }
+        }
+
+        /// <summary>HttpClient reports a timeout as a cancellation: it used to skip the fallback and leave modules without icons.</summary>
+        private static void CatalogTimeout()
+        {
+            var silent = new TcpListener(IPAddress.Loopback, 0); // accepts connections and never answers
+            silent.Start();
+            try
+            {
+                using (var sandbox = new Sandbox())
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(400) })
+                {
+                    var uri = new Uri("http://127.0.0.1:" + ((IPEndPoint)silent.LocalEndpoint).Port + "/catalog.json");
+                    SaveCatalog(sandbox.Paths, uri);
+                    var client = new CatalogClient(sandbox.Paths, http);
+                    CatalogResult result = client.LoadAsync(uri, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(result.FromCache && result.Catalog.Modules.Count == 1, "saved catalog used");
+                    Assert(result.Error is HttpRequestException, "timeout reported as a network failure: " + result.Error);
+
+                    using (var cancel = new CancellationTokenSource(100))
+                    {
+                        Throws<OperationCanceledException>(() => client.LoadAsync(uri, cancel.Token).GetAwaiter().GetResult(), "cancellation must pass through");
+                    }
+                }
+            }
+            finally
+            {
+                silent.Stop();
+            }
+        }
+
+        private static void CatalogSaved()
+        {
+            using (var sandbox = new Sandbox())
+            {
+                var uri = new Uri("https://catalog.invalid/catalog.json");
+                var client = new CatalogClient(sandbox.Paths);
+                Assert(client.TryLoadSavedAsync(uri, CancellationToken.None).GetAwaiter().GetResult() == null, "nothing saved yet");
+                SaveCatalog(sandbox.Paths, uri);
+                CatalogResult saved = client.TryLoadSavedAsync(uri, CancellationToken.None).GetAwaiter().GetResult();
+                Assert(saved.Catalog.Modules.Count == 1 && saved.Error == null, "saved catalog read");
+                Assert(client.TryLoadSavedAsync(new Uri("https://other.invalid/catalog.json"), CancellationToken.None).GetAwaiter().GetResult() == null, "another address has no saved catalog");
+            }
+        }
+
+        private static void SaveCatalog(HostPaths paths, Uri source)
+        {
+            File.WriteAllText(paths.CatalogCacheFile, "{\"schema\":1,\"modules\":[{\"id\":\"saved\",\"name\":\"Saved\"}]}");
+            File.WriteAllText(paths.CatalogCacheFile + ".source", source.AbsoluteUri);
+        }
+
+        private static void Ipv4TakesOver()
+        {
+            var four = new TcpListener(IPAddress.Loopback, 0);
+            four.Start();
+            int port = ((IPEndPoint)four.LocalEndpoint).Port;
+            TcpListener six = null;
+            try
+            {
+                var both = new[] { IPAddress.IPv6Loopback, IPAddress.Loopback };
+                Assert(Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "IPv6 dead, IPv4 alive");
+                Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(new[] { IPAddress.Loopback }, port).GetAwaiter().GetResult(), "nothing to skip without IPv6 addresses");
+                if (Socket.OSSupportsIPv6)
+                {
+                    six = new TcpListener(IPAddress.IPv6Loopback, port);
+                    six.Start();
+                    Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "IPv6 kept while it answers");
+                    six.Stop();
+                }
+                four.Stop();
+                Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "offline: nothing to switch to");
+            }
+            finally
+            {
+                six?.Stop();
+                four.Stop();
             }
         }
 

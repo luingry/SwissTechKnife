@@ -34,13 +34,18 @@ namespace SwissTechKnife.Core
         private const string Source = "Catalog";
         private static readonly Lazy<HttpClient> SharedHttp = new Lazy<HttpClient>(CreateHttp);
         private readonly HostPaths _paths;
+        private readonly HttpClient _http;
 
-        public CatalogClient(HostPaths paths)
+        public CatalogClient(HostPaths paths) : this(paths, null)
         {
-            _paths = paths;
         }
 
-        internal static HttpClient Http => SharedHttp.Value;
+        /// <param name="http">Replaces the shared client (tests).</param>
+        internal CatalogClient(HostPaths paths, HttpClient http)
+        {
+            _paths = paths;
+            _http = http;
+        }
 
         /// <summary>Published catalog: module and host updates reach every install through it.</summary>
         public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/luingry/SwissTechKnife/main/catalog/catalog.json";
@@ -70,7 +75,7 @@ namespace SwissTechKnife.Core
         {
             try
             {
-                byte[] bytes = await ReadAllAsync(uri, cancellationToken).ConfigureAwait(false);
+                byte[] bytes = await ReadAllAsync(_http, uri, cancellationToken).ConfigureAwait(false);
                 Catalog catalog = Sanitize(Json.Deserialize<Catalog>(bytes));
                 TryWriteCache(bytes, uri);
                 return new CatalogResult(catalog, uri, fromCache: false, error: null);
@@ -113,20 +118,27 @@ namespace SwissTechKnife.Core
         /// </summary>
         public async Task<CatalogResult> LoadCachedAsync(Uri uri, CancellationToken cancellationToken)
         {
-            if (CacheMatches(uri))
-            {
-                try
-                {
-                    Catalog cached = await Task.Run(() => Sanitize(Json.ReadFile<Catalog>(_paths.CatalogCacheFile)), cancellationToken).ConfigureAwait(false);
-                    return new CatalogResult(cached, uri, fromCache: true, error: null);
-                }
-                catch (Exception ex) when (!(ex is OperationCanceledException))
-                {
-                    Log.Warn(Source, "Catalog cache unreadable: " + ex.Message);
-                }
-            }
-            return await LoadAsync(uri, cancellationToken).ConfigureAwait(false);
+            return await TryLoadSavedAsync(uri, cancellationToken).ConfigureAwait(false)
+                ?? await LoadAsync(uri, cancellationToken).ConfigureAwait(false);
         }
+
+        /// <summary>The last saved catalog, never touching the network; null when there is none for this address.</summary>
+        public Task<CatalogResult> TryLoadSavedAsync(Uri uri, CancellationToken cancellationToken) => Task.Run(() =>
+        {
+            if (!CacheMatches(uri))
+            {
+                return null;
+            }
+            try
+            {
+                return new CatalogResult(Sanitize(Json.ReadFile<Catalog>(_paths.CatalogCacheFile)), uri, fromCache: true, error: null);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(Source, "Catalog cache unreadable: " + ex.Message);
+                return null;
+            }
+        }, cancellationToken);
 
         /// <summary>Drops malformed and duplicate entries so one bad entry never hides the rest.</summary>
         internal static Catalog Sanitize(Catalog catalog)
@@ -165,16 +177,35 @@ namespace SwissTechKnife.Core
             return result;
         }
 
-        public static async Task<byte[]> ReadAllAsync(Uri uri, CancellationToken cancellationToken)
+        public static Task<byte[]> ReadAllAsync(Uri uri, CancellationToken cancellationToken) => ReadAllAsync(null, uri, cancellationToken);
+
+        private static async Task<byte[]> ReadAllAsync(HttpClient http, Uri uri, CancellationToken cancellationToken)
         {
             if (uri.IsFile)
             {
                 return await Task.Run(() => File.ReadAllBytes(uri.LocalPath), cancellationToken).ConfigureAwait(false);
             }
-            using (HttpResponseMessage response = await Http.GetAsync(uri, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false))
+            using (HttpResponseMessage response = await GetAsync(http, uri, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// GET with the shared client. HttpClient reports its own timeout as a cancellation, which callers rightly let
+        /// through as "the user gave up"; here it becomes the network failure it is.
+        /// </summary>
+        internal static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri uri, HttpCompletionOption completion, CancellationToken cancellationToken)
+        {
+            http = http ?? SharedHttp.Value;
+            try
+            {
+                return await http.GetAsync(uri, completion, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new HttpRequestException($"No answer from {uri.Host} within {http.Timeout.TotalSeconds:0.#} s.", ex);
             }
         }
 
@@ -216,7 +247,7 @@ namespace SwissTechKnife.Core
         private static HttpClient CreateHttp()
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            var client = new HttpClient(new Ipv4Fallback(new HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(60) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("SwissTechKnife/" + typeof(CatalogClient).Assembly.GetName().Version);
             return client;
         }

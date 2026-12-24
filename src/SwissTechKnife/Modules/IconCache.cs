@@ -80,6 +80,7 @@ namespace SwissTechKnife.Modules
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
+                lock (_fresh) { _fresh.Remove(file); } // the next catalog check tries again
                 Log.Warn(Source, "Icon refresh failed " + uri + ": " + ex.Message);
                 return null;
             }
