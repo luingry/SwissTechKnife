@@ -1,11 +1,19 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.6.3",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.6.3/SwissTechKnife-0.6.3-setup.exe",
-    "sha256": "753e5fb138891991fa94bad16a7c54429d5ac5d67ace0ed5137dcc81ee8d637a",
-    "size": 6351539,
+    "version": "0.7.0",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.7.0/SwissTechKnife-0.7.0-setup.exe",
+    "sha256": "e7c407d458f65fd20af1cd1cf90b638c18d968a719e505ceb4650fdd7a900329",
+    "size": 6389286,
     "releaseNotes": [
+      {
+        "version": "0.7.0",
+        "date": "2026-12-24",
+        "notes": [
+          "Modules can show live information in their own notification-area icon, such as a battery level.",
+          "New module on the way: Basilisk Battery, for the Razer Basilisk V3 Pro and V3 Pro 35K."
+        ]
+      },
       {
         "version": "0.6.3",
         "date": "2026-12-24",
