@@ -1,5 +1,12 @@
 # Resolved errors
 
+## 2026-12-24 — "Check for updates" keeps failing for 10 minutes although GitHub is reachable (0.6.3, 0.7.0)
+
+- Symptom: every check ended after 60 s with `[Catalog] … No answer from raw.githubusercontent.com within 60 s.`, without the `[Network] … using IPv4` line. `netstat` showed the host in `SYN_SENT` to one dead IPv6 address after another, never trying IPv4. It worked again by itself 10 minutes after the first failure.
+- Cause: `Ipv4Fallback` gave IPv4 a single second to answer. Missing it once counted as "nothing to switch to", and that answer was reused for 10 minutes, so every retry repeated the dead route. What delayed that one probe was not recorded (IPv4 answered 55 of 55 probes afterwards).
+- Solution: IPv4 only has to answer before IPv6, not within a second (up to 8 s, so a lost packet is sent again), and a failed or timed-out request forgets the remembered route, so the next check probes again.
+- Avoid: never keep a negative or inconclusive network answer after a request that relied on it failed.
+
 ## 2026-12-24 — Every module lost its own icon; update checks stopped
 
 - Symptom: after a restart all modules showed the vector icon instead of their own image, and "Check for updates" stayed disabled. `host.log` said nothing at startup; the hourly check logged `UI thread exception` / `TaskCanceledException` from `CatalogClient.ReadAllAsync`.
