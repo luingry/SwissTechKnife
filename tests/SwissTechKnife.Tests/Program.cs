@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using SwissTechKnife.Core;
 
 namespace SwissTechKnife.Tests
@@ -28,6 +29,7 @@ namespace SwissTechKnife.Tests
             Run("Catalog timeout falls back to the saved catalog; a user cancellation does not", CatalogTimeout);
             Run("Saved catalog loads without the network, only for its own address", CatalogSaved);
             Run("IPv4 takes over only when IPv6 does not answer", Ipv4TakesOver);
+            Run("A failed request looks for the route again", FailedRequestProbesAgain);
             Run("Install extracts a valid package", InstallValid);
             Run("Install refuses a hash mismatch and leaves nothing behind", InstallHashMismatch);
             Run("Install refuses zip-slip entries", InstallZipSlip);
@@ -348,30 +350,54 @@ namespace SwissTechKnife.Tests
 
         private static void Ipv4TakesOver()
         {
-            var four = new TcpListener(IPAddress.Loopback, 0);
-            four.Start();
-            int port = ((IPEndPoint)four.LocalEndpoint).Port;
-            TcpListener six = null;
-            try
+            var both = new[] { IPAddress.IPv6Loopback, IPAddress.Loopback };
+            Assert(Ipv4Wins(both, six: null, four: 0), "IPv6 silent, IPv4 alive");
+            Assert(Ipv4Wins(both, six: null, four: 400), "IPv6 silent, IPv4 slower than the head start");
+            Assert(Ipv4Wins(both, six: -1, four: 0), "IPv6 refused, IPv4 alive");
+            Assert(Ipv4Wins(both, six: -1, four: 400), "IPv6 refused, IPv4 slow");
+            Assert(!Ipv4Wins(both, six: 30, four: 0), "IPv6 kept while it answers within the head start");
+            Assert(!Ipv4Wins(both, six: 300, four: null), "IPv6 kept when it is the first to answer");
+            Assert(!Ipv4Wins(both, six: -1, four: -1), "offline: nothing to switch to");
+            Assert(!Ipv4Wins(new[] { IPAddress.Loopback }, six: null, four: 0), "nothing to skip without IPv6 addresses");
+        }
+
+        /// <param name="six">Milliseconds until the address answers; -1 refuses at once, null stays silent for 2 s.</param>
+        private static bool Ipv4Wins(IPAddress[] addresses, int? six, int? four)
+        {
+            return Ipv4Fallback.OnlyIpv4AnswersAsync(addresses, async address =>
             {
-                var both = new[] { IPAddress.IPv6Loopback, IPAddress.Loopback };
-                Assert(Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "IPv6 dead, IPv4 alive");
-                Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(new[] { IPAddress.Loopback }, port).GetAwaiter().GetResult(), "nothing to skip without IPv6 addresses");
-                if (Socket.OSSupportsIPv6)
+                int? after = address.AddressFamily == AddressFamily.InterNetworkV6 ? six : four;
+                if (after == -1)
                 {
-                    six = new TcpListener(IPAddress.IPv6Loopback, port);
-                    six.Start();
-                    Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "IPv6 kept while it answers");
-                    six.Stop();
+                    return false;
                 }
-                four.Stop();
-                Assert(!Ipv4Fallback.OnlyIpv4AnswersAsync(both, port).GetAwaiter().GetResult(), "offline: nothing to switch to");
-            }
-            finally
+                await Task.Delay(after ?? 2000).ConfigureAwait(false);
+                return after != null;
+            }, TimeSpan.FromMilliseconds(150)).GetAwaiter().GetResult();
+        }
+
+        /// <summary>A wrong answer used to stay for 10 minutes, and every update check in between timed out.</summary>
+        private static void FailedRequestProbesAgain()
+        {
+            var inner = new ScriptedHandler();
+            var handler = new Ipv4Fallback(inner);
+            var uri = new Uri("http://localhost:9/");
+            using (var http = new HttpClient(handler))
             {
-                six?.Stop();
-                four.Stop();
+                http.GetAsync(uri).GetAwaiter().GetResult().Dispose();
+                Assert(handler.Remembers(uri), "the route is remembered after a success");
+                inner.Fail = true;
+                Throws<HttpRequestException>(() => http.GetAsync(uri).GetAwaiter().GetResult(), "the failure must reach the caller");
+                Assert(!handler.Remembers(uri), "the route is forgotten after a failure");
             }
+        }
+
+        private sealed class ScriptedHandler : HttpMessageHandler
+        {
+            public bool Fail;
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+                Fail ? Task.FromException<HttpResponseMessage>(new HttpRequestException("scripted")) : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         }
 
         private static void CatalogSanitize()
