@@ -41,6 +41,9 @@ namespace SwissTechKnife.Modules
             AppDomain.CurrentDomain.AssemblyResolve += OnAssemblyResolve;
         }
 
+        /// <summary>A module's instance was created or disposed (argument: its id).</summary>
+        public event Action<string> InstanceChanged;
+
         public bool IsActive(string id) => _active.ContainsKey(id);
 
         /// <summary>True while a started background module (hooks, listeners) is running: the host must stay alive.</summary>
@@ -81,6 +84,7 @@ namespace SwissTechKnife.Modules
             }
             _active[module.Id] = active;
             Log.Info(Source, $"Activated {module.Id} {module.Version}");
+            InstanceChanged?.Invoke(module.Id);
             return active;
         }
 
@@ -115,6 +119,7 @@ namespace SwissTechKnife.Modules
                 _active.Remove(id);
                 SafeDispose(active);
                 Log.Info(Source, "Deactivated " + id);
+                InstanceChanged?.Invoke(id);
             }
         }
 
