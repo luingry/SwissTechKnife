@@ -38,7 +38,7 @@ namespace SwissTechKnife.Core
                 }
                 else
                 {
-                    response = await CatalogClient.Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    response = await CatalogClient.GetAsync(null, uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
                     total = response.Content.Headers.ContentLength ?? expectedSize;
                     input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);

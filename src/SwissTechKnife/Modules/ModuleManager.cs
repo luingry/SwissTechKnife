@@ -71,12 +71,29 @@ namespace SwissTechKnife.Modules
             }
         }
 
+        /// <summary>
+        /// Loads the catalog. The first live load of a session shows the saved catalog and its icons right away, so a slow
+        /// or failing network never leaves the modules without them.
+        /// </summary>
         /// <param name="live">False = use the saved catalog (no network) because an update check is not due.</param>
         public async Task RefreshCatalogAsync(Uri catalogUri, bool live, CancellationToken cancellationToken)
         {
+            if (live && LastCatalog == null)
+            {
+                CatalogResult saved = await _catalog.TryLoadSavedAsync(catalogUri, cancellationToken);
+                if (saved != null)
+                {
+                    ApplyCatalog(saved, refreshIcons: false);
+                }
+            }
             CatalogResult result = live
                 ? await _catalog.LoadAsync(catalogUri, cancellationToken)
                 : await _catalog.LoadCachedAsync(catalogUri, cancellationToken);
+            ApplyCatalog(result, refreshIcons: result.Error == null);
+        }
+
+        private void ApplyCatalog(CatalogResult result, bool refreshIcons)
+        {
             LastCatalog = result;
             var listed = new System.Collections.Generic.HashSet<string>(result.Catalog.Modules.Select(m => m.Id));
             foreach (CatalogEntry entry in result.Catalog.Modules)
@@ -97,33 +114,17 @@ namespace SwissTechKnife.Modules
             }
             Sort();
             RaiseChanged();
-            _ = LoadIconsAsync(result.Source);
+            _ = LoadIconsAsync(result.Source, refreshIcons);
         }
 
         /// <summary>Loads module icon images in the background; tiles keep the vector icon until they arrive.</summary>
-        private async Task LoadIconsAsync(Uri catalogUri)
+        private async Task LoadIconsAsync(Uri catalogUri, bool refresh)
         {
-            foreach (ModuleItem item in Items.ToList())
+            // All at once: an icon that still has to be downloaded must not hold back the cached ones.
+            await Task.WhenAll(Items.Where(i => i.IconImage == null).Select(i => LoadIconAsync(i, catalogUri)).ToList());
+            if (!refresh)
             {
-                string url = item.IconImageUrl;
-                if (string.IsNullOrWhiteSpace(url) || item.IconImage != null)
-                {
-                    continue;
-                }
-                Uri uri;
-                try
-                {
-                    uri = new Uri(catalogUri, url);
-                }
-                catch (UriFormatException)
-                {
-                    continue;
-                }
-                System.Windows.Media.ImageSource image = await _icons.GetAsync(uri, CancellationToken.None);
-                if (image != null)
-                {
-                    item.IconImage = image;
-                }
+                return;
             }
             // Then pick up icons that changed in the catalog since they were cached.
             foreach (ModuleItem item in Items.ToList())
@@ -137,6 +138,19 @@ namespace SwissTechKnife.Modules
                 {
                     item.IconImage = fresh;
                 }
+            }
+        }
+
+        private async Task LoadIconAsync(ModuleItem item, Uri catalogUri)
+        {
+            if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !Uri.TryCreate(catalogUri, item.IconImageUrl, out Uri uri))
+            {
+                return;
+            }
+            System.Windows.Media.ImageSource image = await _icons.GetAsync(uri, CancellationToken.None);
+            if (image != null)
+            {
+                item.IconImage = image;
             }
         }
 

@@ -158,7 +158,14 @@ namespace SwissTechKnife
             {
                 Log.Error(Source, "Could not read the last update attempt", ex);
             }
-            await shell.ReloadCatalogAsync();
+            try
+            {
+                await shell.ReloadCatalogAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(Source, "Could not load the catalog", ex);
+            }
         }
 
         /// <summary>

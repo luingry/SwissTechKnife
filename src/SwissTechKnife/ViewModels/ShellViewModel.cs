@@ -471,7 +471,15 @@ namespace SwissTechKnife.ViewModels
             bool live = force || uri.IsFile || UpdateSchedule.IsDue(settings.UpdateFrequency, settings.LastUpdateCheckUtc, DateTime.UtcNow);
             int updatesBefore = UpdateCount;
             CatalogState = CatalogState.Loading;
-            await _manager.RefreshCatalogAsync(uri, live, CancellationToken.None);
+            try
+            {
+                await _manager.RefreshCatalogAsync(uri, live, CancellationToken.None);
+            }
+            catch
+            {
+                CatalogState = CatalogState.Failed; // never stuck on "loading", which also disables checking again
+                throw;
+            }
             CatalogResult result = _manager.LastCatalog;
             if (live && result.Error == null)
             {
