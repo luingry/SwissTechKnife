@@ -1,11 +1,18 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.7.0",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.7.0/SwissTechKnife-0.7.0-setup.exe",
-    "sha256": "e7c407d458f65fd20af1cd1cf90b638c18d968a719e505ceb4650fdd7a900329",
-    "size": 6389286,
+    "version": "0.7.1",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.7.1/SwissTechKnife-0.7.1-setup.exe",
+    "sha256": "aa8cc69d255d6ad6055af2474b5fc3ee84aefb6765823909de1dea9945fde272",
+    "size": 6416432,
     "releaseNotes": [
+      {
+        "version": "0.7.1",
+        "date": "2026-12-24",
+        "notes": [
+          "Checking for updates recovers right away when GitHub can't be reached over IPv6, instead of failing for up to 10 minutes."
+        ]
+      },
       {
         "version": "0.7.0",
         "date": "2026-12-24",
