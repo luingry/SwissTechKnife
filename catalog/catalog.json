@@ -1,11 +1,19 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.8.0",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.0/SwissTechKnife-0.8.0-setup.exe",
-    "sha256": "817f3cb05b8d22c919c1ae870c81e6f7aba86017e069a75c7302af6cc4ecd2c5",
-    "size": 7007975,
+    "version": "0.8.1",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.1/SwissTechKnife-0.8.1-setup.exe",
+    "sha256": "39ea644d8b02c2cc94c1eb1a4098e9e992e794adf646c5e82370cafde0c0e7a5",
+    "size": 7008996,
     "releaseNotes": [
+      {
+        "version": "0.8.1",
+        "date": "2026-12-26",
+        "notes": [
+          "The notice shown when the catalog is offline is no longer cut off.",
+          "The module search box now fits in narrow windows."
+        ]
+      },
       {
         "version": "0.8.0",
         "date": "2026-12-26",
