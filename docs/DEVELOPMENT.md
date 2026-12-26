@@ -44,7 +44,7 @@ The host UI ships in English (default) and Brazilian Portuguese; users pick the 
 
 The app reads the published `catalog/catalog.json` of this repository (raw GitHub URL), cached for offline use. Before anything is cached, the copy bundled next to the exe (`feed/catalog.json`, written by `scripts/pack-modules.ps1`) is the fallback. Override with `"catalog"` in `settings.json` or the `STK_CATALOG` environment variable (path or https URL).
 
-Pushing `catalog/catalog.json` is what announces new modules and updates. How often installs check is the user's choice in Settings (daily by default).
+Pushing `catalog/catalog.json` is what announces new modules and updates. How often installs check is the user's choice in Settings (every 2 minutes by default). A running app asks with the catalog's ETag and does nothing when it did not change; GitHub's raw file cache can add up to 5 minutes before a push is visible.
 
 ## Self-update
 

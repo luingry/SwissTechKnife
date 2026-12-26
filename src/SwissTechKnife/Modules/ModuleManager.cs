@@ -92,6 +92,21 @@ namespace SwissTechKnife.Modules
             ApplyCatalog(result, refreshIcons: result.Error == null);
         }
 
+        /// <summary>
+        /// Periodic check. False when the catalog did not change: nothing is touched, so it costs no UI work.
+        /// Throws when the source is unreachable, leaving the modules as they are.
+        /// </summary>
+        public async Task<bool> CheckCatalogAsync(Uri catalogUri, CancellationToken cancellationToken)
+        {
+            CatalogResult result = await _catalog.CheckAsync(catalogUri, cancellationToken);
+            if (result == null)
+            {
+                return false;
+            }
+            ApplyCatalog(result, refreshIcons: true);
+            return true;
+        }
+
         private void ApplyCatalog(CatalogResult result, bool refreshIcons)
         {
             LastCatalog = result;

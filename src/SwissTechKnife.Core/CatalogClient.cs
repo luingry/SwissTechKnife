@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -35,6 +36,8 @@ namespace SwissTechKnife.Core
         private static readonly Lazy<HttpClient> SharedHttp = new Lazy<HttpClient>(CreateHttp);
         private readonly HostPaths _paths;
         private readonly HttpClient _http;
+        /// <summary>The last catalog this session got from its source, so a repeated check can tell that nothing changed.</summary>
+        private volatile Snapshot _last;
 
         public CatalogClient(HostPaths paths) : this(paths, null)
         {
@@ -75,13 +78,11 @@ namespace SwissTechKnife.Core
         {
             try
             {
-                byte[] bytes = await ReadAllAsync(_http, uri, cancellationToken).ConfigureAwait(false);
-                Catalog catalog = Sanitize(Json.Deserialize<Catalog>(bytes));
-                TryWriteCache(bytes, uri);
-                return new CatalogResult(catalog, uri, fromCache: false, error: null);
+                return await FetchAsync(uri, null, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
+                _last = null; // An older copy is shown from here on: the next check has to deliver the catalog again.
                 Log.Warn(Source, "Catalog unavailable at " + uri + ": " + ex.Message);
                 if (CacheMatches(uri))
                 {
@@ -110,6 +111,48 @@ namespace SwissTechKnife.Core
                 }
                 return new CatalogResult(new Catalog(), uri, fromCache: false, error: ex);
             }
+        }
+
+        /// <summary>
+        /// Cheap repeated check: null when the catalog is still the one last fetched in this session. Unlike
+        /// <see cref="LoadAsync"/> it throws when the source is unreachable, so the caller keeps what it already shows.
+        /// </summary>
+        public Task<CatalogResult> CheckAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            Snapshot last = _last;
+            return FetchAsync(uri, last != null && last.Source == uri ? last : null, cancellationToken);
+        }
+
+        /// <param name="known">The copy to compare with: null is returned when the source still has it.</param>
+        private async Task<CatalogResult> FetchAsync(Uri uri, Snapshot known, CancellationToken cancellationToken)
+        {
+            byte[] bytes;
+            string etag = null;
+            if (uri.IsFile)
+            {
+                bytes = await ReadAllAsync(uri, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                using (HttpResponseMessage response = await GetAsync(_http, uri, HttpCompletionOption.ResponseContentRead, cancellationToken, known?.ETag).ConfigureAwait(false))
+                {
+                    if (known != null && response.StatusCode == HttpStatusCode.NotModified)
+                    {
+                        return null;
+                    }
+                    response.EnsureSuccessStatusCode();
+                    bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    etag = response.Headers.ETag?.ToString();
+                }
+            }
+            if (known != null && known.Bytes.SequenceEqual(bytes))
+            {
+                return null; // Files, and servers without ETags.
+            }
+            Catalog catalog = Sanitize(Json.Deserialize<Catalog>(bytes));
+            TryWriteCache(bytes, uri);
+            _last = new Snapshot(uri, bytes, etag);
+            return new CatalogResult(catalog, uri, fromCache: false, error: null);
         }
 
         /// <summary>
@@ -177,15 +220,13 @@ namespace SwissTechKnife.Core
             return result;
         }
 
-        public static Task<byte[]> ReadAllAsync(Uri uri, CancellationToken cancellationToken) => ReadAllAsync(null, uri, cancellationToken);
-
-        private static async Task<byte[]> ReadAllAsync(HttpClient http, Uri uri, CancellationToken cancellationToken)
+        public static async Task<byte[]> ReadAllAsync(Uri uri, CancellationToken cancellationToken)
         {
             if (uri.IsFile)
             {
                 return await Task.Run(() => File.ReadAllBytes(uri.LocalPath), cancellationToken).ConfigureAwait(false);
             }
-            using (HttpResponseMessage response = await GetAsync(http, uri, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false))
+            using (HttpResponseMessage response = await GetAsync(null, uri, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
@@ -196,12 +237,20 @@ namespace SwissTechKnife.Core
         /// GET with the shared client. HttpClient reports its own timeout as a cancellation, which callers rightly let
         /// through as "the user gave up"; here it becomes the network failure it is.
         /// </summary>
-        internal static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri uri, HttpCompletionOption completion, CancellationToken cancellationToken)
+        /// <param name="etag">Asks for the content only if it no longer has this ETag (304 otherwise).</param>
+        internal static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri uri, HttpCompletionOption completion, CancellationToken cancellationToken, string etag = null)
         {
             http = http ?? SharedHttp.Value;
             try
             {
-                return await http.GetAsync(uri, completion, cancellationToken).ConfigureAwait(false);
+                using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
+                {
+                    if (etag != null)
+                    {
+                        request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                    }
+                    return await http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -242,6 +291,22 @@ namespace SwissTechKnife.Core
             {
                 Log.Warn(Source, "Could not cache catalog: " + ex.Message);
             }
+        }
+
+        private sealed class Snapshot
+        {
+            public Snapshot(Uri source, byte[] bytes, string etag)
+            {
+                Source = source;
+                Bytes = bytes;
+                ETag = etag;
+            }
+
+            public Uri Source { get; }
+
+            public byte[] Bytes { get; }
+
+            public string ETag { get; }
         }
 
         private static HttpClient CreateHttp()

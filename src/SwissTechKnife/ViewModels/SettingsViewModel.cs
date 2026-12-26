@@ -83,6 +83,7 @@ namespace SwissTechKnife.ViewModels
 
         public IReadOnlyList<FrequencyOption> FrequencyOptions { get; } = new[]
         {
+            new FrequencyOption(UpdateSchedule.Frequent, "EveryTwoMinutes"),
             new FrequencyOption(UpdateSchedule.Daily, "Daily"),
             new FrequencyOption(UpdateSchedule.Weekly, "Weekly"),
             new FrequencyOption(UpdateSchedule.Monthly, "Monthly"),
@@ -247,9 +248,11 @@ namespace SwissTechKnife.ViewModels
             OnPropertyChanged(nameof(LastCheckText));
         }
 
+        public void RefreshLastCheck() => OnPropertyChanged(nameof(LastCheckText));
+
         public void Refresh()
         {
-            OnPropertyChanged(nameof(LastCheckText));
+            RefreshLastCheck();
             OnPropertyChanged(nameof(StartWithWindows));
         }
     }
