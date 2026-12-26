@@ -748,6 +748,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "frameboise",
+      "name": "Frameboise",
+      "tagline": "Screenshots with annotations, plus video and GIF recording.",
+      "description": "Press Ctrl + PrtSc anywhere and the window or element under the pointer is already framed: click to take it, or drag to choose your own area. The screenshot stays in place on the screen, with arrows, numbered steps, text, blur and crop, all still editable after you draw them. Ctrl + Alt + PrtSc scrolls a page, a folder or an app and joins it all in one tall screenshot. Press T while choosing to copy only the text.\n\nShift + PrtSc records the area as MP4, encoded by the graphics card, and Ctrl + Shift + PrtSc as a compact GIF. The file is ready the moment you stop. Everything stays on this computer.",
+      "icon": "M4,8 V4 H8 M16,4 H20 V8 M20,16 V20 H16 M8,20 H4 V16 M12,9 C9,7.5 7.5,9 7.5,11 C7.5,13.5 10,16.5 12,16.5 C14,16.5 16.5,13.5 16.5,11 C16.5,9 15,7.5 12,9 Z M12,9 L13,6.5",
+      "accent": "#E8386C",
+      "iconImage": "icons/frameboise.png",
+      "iconBackground": "#2B2825",
+      "settings": true,
+      "homepage": "https://github.com/luingry/Frameboise",
+      "minHostVersion": "0.7.1",
+      "version": "0.1.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.1.0/frameboise-0.1.0.zip",
+      "sha256": "99568eed338073acbd0334e684e675fc42946cf81c6f919e275b4fc6f94b50a6",
+      "size": 582674,
+      "releaseNotes": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-26",
+          "notes": [
+            "First release: screenshots with an annotation editor, plus video and GIF recording of any part of the screen.",
+            "Scrolling screenshots: scrolls a page, a folder or an app and joins it all in one tall image, with a live preview.",
+            "Copy text from the screen: T while choosing the area, or Ctrl + Shift + C in the editor. Offline.",
+            "The area picker recognizes windows and elements under the pointer; drag to choose a free area.",
+            "Editor: pencil, rectangle, ellipse, arrow, numbered steps, text, blur and crop, all editable after drawing.",
+            "Recordings are ready the moment you stop: MP4 encoded by the graphics card, or a compact GIF."
+          ]
+        }
+      ]
     }
   ]
 }
