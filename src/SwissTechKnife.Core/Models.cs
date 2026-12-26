@@ -258,7 +258,7 @@ namespace SwissTechKnife.Core
         [DataMember(Name = "lastPage", Order = 2, EmitDefaultValue = false)]
         public string LastPage { get; set; }
 
-        /// <summary>"daily" (default), "weekly", "monthly" or "never": how often a remote catalog is checked for updates.</summary>
+        /// <summary>"frequent" (every 2 minutes, default), "daily", "weekly", "monthly" or "never": how often a remote catalog is checked for updates.</summary>
         [DataMember(Name = "updateFrequency", Order = 3, EmitDefaultValue = false)]
         public string UpdateFrequency { get; set; }
 

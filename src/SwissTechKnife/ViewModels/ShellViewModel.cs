@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
@@ -62,6 +63,7 @@ namespace SwissTechKnife.ViewModels
         private string _settingsError;
         private readonly SettingsStore _settings;
         private readonly DispatcherTimer _updateTimer;
+        private bool _backgroundCheckFailing;
         private bool _isSettingsActive;
         private string _storeSignature;
         private string _sidebarSignature;
@@ -71,12 +73,12 @@ namespace SwissTechKnife.ViewModels
             _settings = settings;
             var hostUpdate = new HostUpdateViewModel(hostUpdater, hostVersion, Notify, exitForUpdate);
             Settings = new SettingsViewModel(settings, exePath, applyTray, () => ReloadCatalogAsync(force: true, announce: true), Notify, hostUpdate);
-            // Hourly look at the schedule; the check itself only runs when the chosen frequency is due.
-            _updateTimer = new DispatcherTimer(TimeSpan.FromHours(1), DispatcherPriority.Background, async (s, e) =>
+            // A regular look at the schedule; the check itself only runs when the chosen frequency is due.
+            _updateTimer = new DispatcherTimer(UpdateSchedule.FrequentInterval, DispatcherPriority.Background, async (s, e) =>
             {
                 if (!IsCatalogLoading && UpdateSchedule.IsDue(_settings.Current.UpdateFrequency, _settings.Current.LastUpdateCheckUtc, DateTime.UtcNow))
                 {
-                    await ReloadCatalogAsync(force: false, announce: true);
+                    await CheckInBackgroundAsync();
                 }
             }, Dispatcher.CurrentDispatcher);
             _manager = manager;
@@ -470,6 +472,10 @@ namespace SwissTechKnife.ViewModels
             Uri uri = _catalogUri();
             bool live = force || uri.IsFile || UpdateSchedule.IsDue(settings.UpdateFrequency, settings.LastUpdateCheckUtc, DateTime.UtcNow);
             int updatesBefore = UpdateCount;
+            HashSet<string> offeredBefore = OfferedModules();
+            // Checks count from when they start, so the next timer tick finds the schedule due.
+            DateTime startedUtc = DateTime.UtcNow;
+            _updateTimer.Stop();
             CatalogState = CatalogState.Loading;
             try
             {
@@ -480,15 +486,15 @@ namespace SwissTechKnife.ViewModels
                 CatalogState = CatalogState.Failed; // never stuck on "loading", which also disables checking again
                 throw;
             }
+            finally
+            {
+                _updateTimer.Start();
+            }
             CatalogResult result = _manager.LastCatalog;
             if (live && result.Error == null)
             {
-                settings.LastUpdateCheckUtc = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+                settings.LastUpdateCheckUtc = UpdateSchedule.FormatUtc(startedUtc);
                 _settings.Save();
-            }
-            if (!_updateTimer.IsEnabled)
-            {
-                _updateTimer.Start();
             }
             Settings.Refresh();
             if (result.Error == null)
@@ -503,6 +509,109 @@ namespace SwissTechKnife.ViewModels
             {
                 CatalogState = CatalogState.Failed;
             }
+            bool hostOffered = await ApplyLoadedCatalogAsync();
+            if (openHostUpdate && Settings.HostUpdate.IsAvailable)
+            {
+                Settings.HostUpdate.ShowUpdate();
+            }
+            else if (hostOffered || (announce && force && Settings.HostUpdate.IsAvailable))
+            {
+                // The first check that finds a new SwissTechKnife says so, startup included; "Check now" repeats it.
+                NotifyHostUpdate();
+            }
+            if (announce && result.Error == null)
+            {
+                if (!AnnounceModules(updatesBefore, offeredBefore) && force && !Settings.HostUpdate.IsAvailable)
+                {
+                    Notify(Strings.Get("AllUpToDate"), NotificationKind.Info);
+                }
+            }
+            else if (announce && force)
+            {
+                Notify(Strings.Get("UpdateCheckFailed"), NotificationKind.Warning);
+            }
+        }
+
+        /// <summary>
+        /// The scheduled check while the app runs. It is silent: no loading state, and a failure leaves everything as it
+        /// is until the next try. Only a catalog that changed reaches the lists.
+        /// </summary>
+        private async Task CheckInBackgroundAsync()
+        {
+            int updatesBefore = UpdateCount;
+            HashSet<string> offeredBefore = OfferedModules();
+            DateTime startedUtc = DateTime.UtcNow;
+            _updateTimer.Stop();
+            try
+            {
+                bool changed = await _manager.CheckCatalogAsync(_catalogUri(), CancellationToken.None);
+                _backgroundCheckFailing = false;
+                HostSettings settings = _settings.Current;
+                settings.LastUpdateCheckUtc = UpdateSchedule.FormatUtc(startedUtc);
+                if (UpdateSchedule.Interval(settings.UpdateFrequency) > UpdateSchedule.FrequentInterval)
+                {
+                    _settings.Save(); // Every 2 minutes it is not worth a disk write: the next start checks anyway.
+                }
+                Settings.RefreshLastCheck();
+                if (!changed || IsCatalogLoading)
+                {
+                    return; // A check the user started meanwhile reports for both.
+                }
+                CatalogState = CatalogState.Ready;
+                if (await ApplyLoadedCatalogAsync())
+                {
+                    NotifyHostUpdate();
+                }
+                AnnounceModules(updatesBefore, offeredBefore);
+            }
+            catch (Exception ex)
+            {
+                // Offline for hours must not fill the log.
+                if (!_backgroundCheckFailing)
+                {
+                    _backgroundCheckFailing = true;
+                    Log.Warn(Source, "Scheduled update check failed; trying again every few minutes: " + ex.Message);
+                }
+            }
+            finally
+            {
+                _updateTimer.Start();
+            }
+        }
+
+        /// <summary>Modules the current catalog can install; null before there is one, when every module would count as new.</summary>
+        private HashSet<string> OfferedModules()
+        {
+            Catalog catalog = _manager.LastCatalog?.Catalog;
+            return catalog == null || catalog.Modules.Count == 0
+                ? null
+                : new HashSet<string>(catalog.Modules.Where(m => m.IsAvailable).Select(m => m.Id));
+        }
+
+        private void NotifyHostUpdate() => Notify(Strings.Format("HostUpdateToast", Settings.HostUpdate.LatestVersionText), NotificationKind.Success);
+
+        /// <summary>Says which modules are new or have a newer version since before the check. False when none are.</summary>
+        private bool AnnounceModules(int updatesBefore, HashSet<string> offeredBefore)
+        {
+            int updates = UpdateCount;
+            bool newUpdates = updates > updatesBefore;
+            if (newUpdates)
+            {
+                Notify(updates == 1 ? Strings.Get("ModuleUpdatesOne") : Strings.Format("ModuleUpdatesMany", updates), NotificationKind.Success);
+            }
+            List<ModuleItem> added = offeredBefore == null
+                ? new List<ModuleItem>()
+                : _manager.Items.Where(i => !i.IsInstalled && i.CatalogEntry != null && i.CatalogEntry.IsAvailable && !offeredBefore.Contains(i.Id)).ToList();
+            if (added.Count > 0)
+            {
+                Notify(added.Count == 1 ? Strings.Format("NewModulesOne", added[0].Name) : Strings.Format("NewModulesMany", added.Count), NotificationKind.Success);
+            }
+            return newUpdates || added.Count > 0;
+        }
+
+        /// <summary>Brings the lists and SwissTechKnife's own update in line with the manager's catalog. True the first time a new SwissTechKnife is offered.</summary>
+        private async Task<bool> ApplyLoadedCatalogAsync()
+        {
             RefreshLists();
             foreach (ModuleItem repaired in await _manager.RepairMissingAsync())
             {
@@ -512,32 +621,8 @@ namespace SwissTechKnife.ViewModels
                     RetryPage();
                 }
             }
-            bool hostOffered =Settings.HostUpdate.SetRelease(result.Catalog.Host, result.Source);
-            if (openHostUpdate && Settings.HostUpdate.IsAvailable)
-            {
-                Settings.HostUpdate.ShowUpdate();
-            }
-            else if (hostOffered || (announce && force && Settings.HostUpdate.IsAvailable))
-            {
-                // The first check that finds a new SwissTechKnife says so, startup included; "Check now" repeats it.
-                Notify(Strings.Format("HostUpdateToast", Settings.HostUpdate.LatestVersionText), NotificationKind.Success);
-            }
-            if (announce && result.Error == null)
-            {
-                int found = UpdateCount;
-                if (found > updatesBefore)
-                {
-                    Notify(found == 1 ? Strings.Get("ModuleUpdatesOne") : Strings.Format("ModuleUpdatesMany", found), NotificationKind.Success);
-                }
-                else if (force && !Settings.HostUpdate.IsAvailable)
-                {
-                    Notify(Strings.Get("AllUpToDate"), NotificationKind.Info);
-                }
-            }
-            else if (announce && force)
-            {
-                Notify(Strings.Get("UpdateCheckFailed"), NotificationKind.Warning);
-            }
+            CatalogResult catalog = _manager.LastCatalog;
+            return Settings.HostUpdate.SetRelease(catalog.Catalog.Host, catalog.Source);
         }
 
         private async Task CheckModuleUpdateAsync(ModuleItem item)

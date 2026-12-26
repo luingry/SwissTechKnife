@@ -31,6 +31,8 @@ namespace SwissTechKnife.Tests
             Run("Catalog package URLs resolve relative to the catalog", PackageUris);
             Run("Catalog timeout falls back to the saved catalog; a user cancellation does not", CatalogTimeout);
             Run("Saved catalog loads without the network, only for its own address", CatalogSaved);
+            Run("A repeated catalog check only delivers a catalog that changed", CatalogCheck);
+            Run("Update checks run every 2 minutes unless another frequency was chosen", Schedule);
             Run("IPv4 takes over only when IPv6 does not answer", Ipv4TakesOver);
             Run("A failed request looks for the route again", FailedRequestProbesAgain);
             Run("Install extracts a valid package", InstallValid);
@@ -388,6 +390,82 @@ namespace SwissTechKnife.Tests
                 Assert(saved.Catalog.Modules.Count == 1 && saved.Error == null, "saved catalog read");
                 Assert(client.TryLoadSavedAsync(new Uri("https://other.invalid/catalog.json"), CancellationToken.None).GetAwaiter().GetResult() == null, "another address has no saved catalog");
             }
+        }
+
+        private static void CatalogCheck()
+        {
+            using (var sandbox = new Sandbox())
+            {
+                var server = new CatalogHandler { Module = "first", ETag = "\"1\"" };
+                using (var http = new HttpClient(server))
+                {
+                    var uri = new Uri("https://catalog.invalid/catalog.json");
+                    var client = new CatalogClient(sandbox.Paths, http);
+                    CatalogResult Check() => client.CheckAsync(uri, CancellationToken.None).GetAwaiter().GetResult();
+
+                    Assert(Check().Catalog.Modules.Single().Id == "first", "the first check delivers the catalog");
+                    Assert(Check() == null && server.NotModified == 1, "unchanged: answered by the ETag alone");
+
+                    server.Module = "second";
+                    server.ETag = "\"2\"";
+                    Assert(Check().Catalog.Modules.Single().Id == "second", "a changed catalog is delivered");
+                    CatalogResult saved = client.TryLoadSavedAsync(uri, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(saved.Catalog.Modules.Single().Id == "second", "and saved for offline starts");
+
+                    server.ETag = null;
+                    Assert(Check() == null && Check() == null && server.NotModified == 1, "unchanged content without an ETag");
+
+                    server.Fail = true;
+                    Throws<HttpRequestException>(() => Check(), "an unreachable source must reach the caller");
+                    server.Fail = false;
+                    Assert(Check() == null, "a failed check does not forget the catalog shown");
+
+                    server.Fail = true;
+                    Assert(client.LoadAsync(uri, CancellationToken.None).GetAwaiter().GetResult().Error != null, "failed load");
+                    server.Fail = false;
+                    Assert(Check() != null, "after a failed load the next check delivers the catalog again");
+                }
+            }
+        }
+
+        private sealed class CatalogHandler : HttpMessageHandler
+        {
+            public string Module;
+            public string ETag;
+            public bool Fail;
+            public int NotModified;
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                if (Fail)
+                {
+                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("scripted"));
+                }
+                if (ETag != null && request.Headers.IfNoneMatch.Any(t => t.ToString() == ETag))
+                {
+                    NotModified++;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
+                }
+                var response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"schema\":1,\"modules\":[{\"id\":\"" + Module + "\",\"name\":\"Module\"}]}"),
+                };
+                if (ETag != null)
+                {
+                    response.Headers.TryAddWithoutValidation("ETag", ETag);
+                }
+                return Task.FromResult(response);
+            }
+        }
+
+        private static void Schedule()
+        {
+            var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+            bool Due(string frequency, TimeSpan ago) => UpdateSchedule.IsDue(frequency, UpdateSchedule.FormatUtc(now - ago), now);
+            Assert(Due(null, TimeSpan.FromMinutes(2)) && !Due(null, TimeSpan.FromSeconds(119)), "every 2 minutes by default");
+            Assert(!Due("daily", TimeSpan.FromHours(23)) && Due("daily", TimeSpan.FromDays(1)), "a chosen daily check stays daily");
+            Assert(!Due("weekly", TimeSpan.FromDays(6)) && !Due("never", TimeSpan.FromDays(999)), "weekly and never");
+            Assert(UpdateSchedule.IsDue(null, null, now), "never checked before");
         }
 
         private static void SaveCatalog(HostPaths paths, Uri source)
