@@ -79,10 +79,15 @@
 
         <!-- Toolbar -->
         <Grid Grid.Row="1" Margin="36,24,36,18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="16" />
+                <!-- Search box: up to 260, narrower when the window is. -->
+                <ColumnDefinition Width="1000*" MaxWidth="260" />
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Segmented.Container}" HorizontalAlignment="Left">
                 <ui:SegmentedPanel>
@@ -107,15 +112,36 @@
                 </ui:SegmentedPanel>
             </Border>
 
-            <!-- Catalog notice (offline / failed) -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0"
-                        Visibility="{Binding HasCatalogNotice, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{StaticResource Brush.Warning}" />
-                <TextBlock Text="{Binding CatalogMessage}" Style="{StaticResource Text.Caption}" Margin="8,0,4,0" VerticalAlignment="Center" />
-                <Button Style="{StaticResource Button.Ghost}" Content="{infra:Loc TryAgain}" MinHeight="28" Padding="10,0" Command="{Binding ReloadCatalogCommand}" />
-            </StackPanel>
+            <!-- Catalog notice (offline / failed): on its own row, since the text does not fit between the tabs and the search box. -->
+            <Grid Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Left" Margin="0,12,0,0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasCatalogNotice}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Out}" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{StaticResource Brush.Warning}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding CatalogMessage}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="8,0,4,0" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Content="{infra:Loc TryAgain}" MinHeight="28" Padding="10,0" VerticalAlignment="Center" Command="{Binding ReloadCatalogCommand}" />
+            </Grid>
 
-            <TextBox Grid.Column="2" Style="{StaticResource TextBox.Search}" Width="260" ui:Ui.Placeholder="{infra:Loc SearchModules}"
+            <TextBox Grid.Column="2" Style="{StaticResource TextBox.Search}" ui:Ui.Placeholder="{infra:Loc SearchModules}"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
         </Grid>
 
