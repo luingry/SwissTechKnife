@@ -2,6 +2,7 @@
   <!-- Dependency-free console test runner: `dotnet run` exits non-zero on any failure. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
     <AssemblyName>SwissTechKnife.Tests</AssemblyName>
     <RootNamespace>SwissTechKnife.Tests</RootNamespace>
   </PropertyGroup>
@@ -11,5 +12,6 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <ProjectReference Include="..\..\src\SwissTechKnife.Core\SwissTechKnife.Core.csproj" />
+    <ProjectReference Include="..\..\src\SwissTechKnife.Sdk\SwissTechKnife.Sdk.csproj" />
   </ItemGroup>
 </Project>

@@ -10,6 +10,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using SwissTechKnife.Core;
 
 namespace SwissTechKnife.Tests
@@ -49,6 +52,7 @@ namespace SwissTechKnife.Tests
             Run("Installer download refuses a hash mismatch and keeps nothing", HostDownloadMismatch);
             Run("Every UI string has a pt-BR translation; unknown languages fall back to English", Localization);
             Run("Catalog tile images are opaque, full-bleed 256 px squares", CatalogTileImages);
+            Run("The theme alone makes scrolling follow the wheel delta (SmoothMice, touchpads)", WheelFollowsDelta);
 
             Console.WriteLine();
             Console.WriteLine($"{_passed} passed, {_failed} failed");
@@ -67,6 +71,50 @@ namespace SwissTechKnife.Tests
             {
                 _failed++;
                 Console.WriteLine("  FAIL  " + name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>Only the theme is loaded, as in a module's development host: nothing here installs the handler.</summary>
+        private static void WheelFollowsDelta()
+        {
+            Exception failure = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    new Application();
+                    var theme = new ResourceDictionary { Source = new Uri("pack://application:,,,/SwissTechKnife.Sdk;component/Theme/Theme.xaml") };
+                    var viewer = new ScrollViewer { Resources = theme, Content = new Border { Height = 5000 } };
+                    double Scroll(int delta, int messages)
+                    {
+                        double from = viewer.VerticalOffset;
+                        for (int i = 0; i < messages; i++)
+                        {
+                            viewer.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.MouseWheelEvent });
+                        }
+                        viewer.UpdateLayout();
+                        return viewer.VerticalOffset - from;
+                    }
+                    viewer.Measure(new Size(300, 200));
+                    viewer.Arrange(new Rect(0, 0, 300, 200));
+                    viewer.UpdateLayout();
+                    double notch = Scroll(-120, 1);
+                    double smooth = Scroll(-8, 15);
+                    Assert(notch > 0, "a whole notch scrolls");
+                    Assert(Math.Abs(smooth - notch) < 0.5, $"15 messages of 8 are one notch: {smooth} instead of {notch}");
+                    Assert(Math.Abs(Scroll(8, 15) + notch) < 0.5, "and back");
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (failure != null)
+            {
+                throw new Exception(failure.Message, failure);
             }
         }
 

@@ -40,6 +40,7 @@
 - Cause: WPF's `ScrollViewer` scrolls a fixed step per `WM_MOUSEWHEEL` message (48 px, or `WheelScrollLines` items in item mode) and ignores `MouseWheelEventArgs.Delta`. SmoothMice, like any high-resolution wheel or precision touchpad, sends many small deltas (e.g. 7 of 120); each one scrolled the full step. Measured: 17 messages of -7 (about one notch) moved 816 px instead of 48 px.
 - Solution: `Infrastructure/WheelScrolling` registers a class handler on `ScrollViewer` (installed in `App.OnStartup`) that scales the scroll with `Delta / 120`: exact pixels in pixel mode (accumulated on the requested offset, since `VerticalOffset` is stale until layout), and a carried remainder in item mode. Whole-notch deltas still use WPF's own path. Verified by raising `MouseWheelEvent` on a `ScrollViewer` with the built assembly: 17 x -7 now moves 47.6 px.
 - Avoid: never assume WPF scroll controls honour the wheel delta; any new custom scroll control must handle fractional deltas itself.
+- Update 2026-12-26: it came back in Frameboise, whose development host is a process of its own without the host's `WheelScrolling`. The class moved to the SDK and the theme's `ScrollViewer` style turns it on, so whatever merges `Theme.xaml` has it. The rule for handlers written by hand is in `docs/MODULES.md`, *Mouse wheel*; a test scrolls with the theme alone.
 
 
 ## 2026-10-23 — Module won't start: `Could not find a part of the path '...\modules\aq-tracker\0.31.0\AqTracker.Module.dll'` although the file is there

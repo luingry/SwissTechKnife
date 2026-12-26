@@ -4,16 +4,19 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-namespace SwissTechKnife.Infrastructure
+namespace SwissTechKnife.Sdk
 {
     /// <summary>
     /// WPF's ScrollViewer scrolls a fixed step for every wheel message and ignores MouseWheelEventArgs.Delta.
     /// Anything that sends fractional deltas (smooth-scrolling tools such as SmoothMice, high-resolution wheels,
     /// precision touchpads) therefore scrolls the full step per message: dozens of times too far and in jumps.
-    /// This class scales the scroll with the delta (120 = one notch) in every ScrollViewer. Whole notches keep
-    /// WPF's own behaviour.
+    /// This class scales the scroll with the delta (120 = one notch) in every ScrollViewer of the process. Whole
+    /// notches keep WPF's own behaviour.
+    /// The design-system theme turns it on by itself (<c>Theme/Scrolling.xaml</c>), so the host, a module's
+    /// development host and a standalone app that merge the theme need no code. Handlers of MouseWheel written by
+    /// hand are not covered: they must use the delta themselves (docs/MODULES.md, "Mouse wheel").
     /// </summary>
-    internal static class WheelScrolling
+    public static class WheelScrolling
     {
         private const int WheelDelta = 120;
         // WPF (net48) scrolls this many device-independent pixels per notch in pixel mode, whatever WheelScrollLines is.
@@ -23,6 +26,15 @@ namespace SwissTechKnife.Infrastructure
         private static readonly ConditionalWeakTable<ScrollViewer, State> States = new ConditionalWeakTable<ScrollViewer, State>();
         private static bool _installed;
 
+        /// <summary>Set by the theme's ScrollViewer style; its only effect is <see cref="Install"/>.</summary>
+        public static readonly DependencyProperty FollowsDeltaProperty = DependencyProperty.RegisterAttached(
+            "FollowsDelta", typeof(bool), typeof(WheelScrolling), new PropertyMetadata(false, (d, e) => Install()));
+
+        public static bool GetFollowsDelta(DependencyObject element) => (bool)element.GetValue(FollowsDeltaProperty);
+
+        public static void SetFollowsDelta(DependencyObject element, bool value) => element.SetValue(FollowsDeltaProperty, value);
+
+        /// <summary>For an app without the theme. Safe to call more than once; UI thread.</summary>
         public static void Install()
         {
             if (_installed)

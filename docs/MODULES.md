@@ -107,6 +107,23 @@ Release notes for the catalog come from an optional `releaseNotes` list in the p
 - Single-instance, tray icon, auto-start and updates belong to the host: remove them from the app when converting it. While any `IBackgroundModule` is active, closing the host window keeps the process in the notification area (a one-time hint explains why), so hooks and shortcuts keep working.
 - Local testing from a module's own repository: build its package to `<repo>/artifacts/<id>-<version>.zip` next to this repo; `scripts/pack-modules.ps1` adds it to the local feed for a catalog entry with that id and version.
 
+### Mouse wheel (required)
+
+SmoothMice, touchpads and high-resolution wheels turn one notch (120) into dozens of messages with a small `Delta`. Code that moves one step per message jumps far past the target. Every module, and its development host or standalone app, must follow the delta:
+
+- **`ScrollViewer`** (and `ListBox`, `ComboBox`, `TextBox`...): nothing to write. Merging `Theme/Theme.xaml` of the current SDK turns on `WheelScrolling` for the whole process. Refresh the module's `lib/SwissTechKnife.Sdk.dll` before starting. An app without the theme calls `WheelScrolling.Install()` at startup. In a module package, do not call it: the host already did, and older hosts do not have it.
+- **Continuous handlers** (zoom, pan, resize): in proportion, e.g. `Math.Pow(step, e.Delta / 120.0)`. Never only the sign of `Delta`.
+- **Step handlers** (next item, one more pixel): add up the whole `Delta` as an integer, act once per 120, keep the remainder, and drop it when the direction changes:
+
+```csharp
+if (Math.Sign(e.Delta) != Math.Sign(_wheel)) _wheel = 0;
+_wheel += e.Delta;
+int notches = _wheel / 120;
+_wheel -= notches * 120;
+```
+
+- **Test it**: 15 messages of 8 must do exactly what one of 120 does.
+
 ## Conversion notes
 
 | App | Notes |

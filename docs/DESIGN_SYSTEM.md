@@ -48,7 +48,7 @@ Hierarchy comes from size + weight + tone. Pages have one Display title.
 | Switch | `Switch` (CheckBox) | Settings that apply immediately |
 | CheckBox / RadioButton | implicit | Forms |
 | TextBox | implicit · `TextBox.Search` | `ui:Ui.Placeholder`, `ui:Ui.Icon` |
-| ComboBox, Slider, ListBox, ContextMenu, ToolTip, ProgressBar, ScrollViewer | implicit | |
+| ComboBox, Slider, ListBox, ContextMenu, ToolTip, ProgressBar, ScrollViewer | implicit | `ScrollViewer` follows the wheel delta (`docs/MODULES.md`, *Mouse wheel*) |
 | Card | `Card` (Border) | Grouped content on a page. Never nest cards |
 | Chip | `Chip` (Border) | Status labels: `*.Soft` background + matching strong text |
 
