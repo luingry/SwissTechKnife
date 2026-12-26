@@ -769,11 +769,18 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.1.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.1.0/frameboise-0.1.0.zip",
-      "sha256": "99568eed338073acbd0334e684e675fc42946cf81c6f919e275b4fc6f94b50a6",
-      "size": 582674,
+      "version": "0.2.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.2.0/frameboise-0.2.0.zip",
+      "sha256": "12dd599263af7e3ea15c34f4ec32f576e3f9c2b3277a4bfb46915dc95bf8cbc5",
+      "size": 583134,
       "releaseNotes": [
+        {
+          "version": "0.2.0",
+          "date": "2026-12-26",
+          "notes": [
+            "A new screenshot comes off the screen: it appears with a short fade and a deeper shadow around it."
+          ]
+        },
         {
           "version": "0.1.0",
           "date": "2026-12-26",
