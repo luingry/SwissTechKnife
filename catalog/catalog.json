@@ -777,11 +777,19 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.5.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.5.0/frameboise-0.5.0.zip",
-      "sha256": "91524536f045615f3866df965a37d5d0c1da149ea8e9efb973dacb142f2df6b4",
-      "size": 605514,
+      "version": "0.7.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.7.0/frameboise-0.7.0.zip",
+      "sha256": "a0240eaed5a92e6968ba31876205ffcacbbf4c7c7b1329d81cbf08560ba49f1f",
+      "size": 626177,
       "releaseNotes": [
+        {
+          "version": "0.7.0",
+          "date": "2026-12-27",
+          "notes": [
+            "Much smaller videos on NVIDIA graphics cards: game recordings take about half the space in Balanced and about a third less in High, with no difference you would notice while watching.",
+            "Smaller GIFs: about a quarter to 45% less in Balanced. What stops moving is refined right after."
+          ]
+        },
         {
           "version": "0.5.0",
           "date": "2026-12-27",
