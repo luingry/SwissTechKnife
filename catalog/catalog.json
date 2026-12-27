@@ -777,11 +777,19 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.3.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.3.0/frameboise-0.3.0.zip",
-      "sha256": "efbd5972b484d5f7a78d2681e568b8ec81686e5c01738dd2f7ede8031160415b",
-      "size": 586577,
+      "version": "0.4.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.4.0/frameboise-0.4.0.zip",
+      "sha256": "f77fcda780d98e0e45a4dead312e9b752bb4aa11625df16ed478a5e4fd842187",
+      "size": 602665,
       "releaseNotes": [
+        {
+          "version": "0.4.0",
+          "date": "2026-12-26",
+          "notes": [
+            "A new screenshot slides smoothly from where it was taken to the center of the screen.",
+            "Video in high quality: sharper fine details and text, without the faint noise around them. Files are larger."
+          ]
+        },
         {
           "version": "0.3.0",
           "date": "2026-12-26",
