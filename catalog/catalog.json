@@ -777,11 +777,21 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.2.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.2.0/frameboise-0.2.0.zip",
-      "sha256": "12dd599263af7e3ea15c34f4ec32f576e3f9c2b3277a4bfb46915dc95bf8cbc5",
-      "size": 583134,
+      "version": "0.3.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.3.0/frameboise-0.3.0.zip",
+      "sha256": "efbd5972b484d5f7a78d2681e568b8ec81686e5c01738dd2f7ede8031160415b",
+      "size": 586577,
       "releaseNotes": [
+        {
+          "version": "0.3.0",
+          "date": "2026-12-26",
+          "notes": [
+            "Pencil: much smoother lines, with no jagged edges or bumps, already while you draw.",
+            "Rectangle: a new option rounds the corners.",
+            "Step: the pointer now begins as wide as the circle.",
+            "Right-click with the editor open to close it and discard the screenshot."
+          ]
+        },
         {
           "version": "0.2.0",
           "date": "2026-12-26",
