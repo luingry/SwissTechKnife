@@ -777,11 +777,20 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.4.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.4.0/frameboise-0.4.0.zip",
-      "sha256": "f77fcda780d98e0e45a4dead312e9b752bb4aa11625df16ed478a5e4fd842187",
-      "size": 602665,
+      "version": "0.5.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.5.0/frameboise-0.5.0.zip",
+      "sha256": "91524536f045615f3866df965a37d5d0c1da149ea8e9efb973dacb142f2df6b4",
+      "size": 605514,
       "releaseNotes": [
+        {
+          "version": "0.5.0",
+          "date": "2026-12-27",
+          "notes": [
+            "Several screenshots open at once: a new capture no longer closes the ones before it, edits included.",
+            "The toolbar only shows for the screenshot you are using: the one with the focus or under the pointer.",
+            "Open screenshots leave the screen while you take a new capture or record, and come back afterwards."
+          ]
+        },
         {
           "version": "0.4.0",
           "date": "2026-12-26",
