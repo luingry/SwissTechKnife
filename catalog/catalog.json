@@ -414,15 +414,27 @@
       "name": "Tamarillo",
       "tagline": "Drag, hold the shortcut and drop: convert and process files from a wheel.",
       "description": "Hold Ctrl + Alt + Shift while dragging files and a wheel appears under the cursor with everything you can do with them: convert images, audio, video, PDFs and documents, resize, compress, rotate, recognize text, zip and more. Drop on an action and the result appears next to the original, with progress in a discreet notification.\n\nEverything runs on this computer using Windows components; FFmpeg and Office add more formats when installed. While Tamarillo is enabled, closing the window keeps SwissTechKnife in the notification area so the shortcut keeps working.",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "icon": "M11,5.5 A7.5,7.5 0 1 0 18.5,13 L11,13 Z M13.5,10.5 L13.5,3 A7.5,7.5 0 0 1 21,10.5 Z",
       "accent": "#E65A70",
       "iconImage": "icons/tamarillo.png",
       "iconBackground": "#292624",
       "homepage": "https://github.com/luingry/Tamarillo",
-      "package": "https://github.com/luingry/Tamarillo/releases/download/v0.7.2/tamarillo-0.7.2.zip",
+      "package": "https://github.com/luingry/Tamarillo/releases/download/v0.7.3/tamarillo-0.7.3.zip",
       "settings": true,
       "releaseNotes": [
+        {
+          "version": "0.7.3",
+          "date": "2026-12-28",
+          "notes": [
+            "Office conversions open files with macros and link updates off. Password-protected files fail with a message, Cancelar always works, and Office never closes while you have a document open in it.",
+            "Extracted files keep the archive's download mark, and results that are programs, installers or disk images are shown in Explorer instead of opened.",
+            "Remover metadados also removes extra pictures and clips stored after a JPEG photo. The photo itself and its color profile stay the same.",
+            "TAR.GZ now works for items on a drive's root, from different folders, or with names starting with - or @.",
+            "Folders whose links lead back to themselves can be zipped, extremely nested JSON shows an error instead of stopping the app, and cancelling a LibreOffice conversion really ends it.",
+            "Images pinned to the screen close when Tamarillo is turned off or updated."
+          ]
+        },
         {
           "version": "0.7.2",
           "date": "2026-12-28",
@@ -525,8 +537,8 @@
           ]
         }
       ],
-      "sha256": "e66a088e1b78d3a98ec5121848aa4fc0b9e1069bdf82f223135b77019e9035af",
-      "size": 242972
+      "sha256": "e68c68906839d7763560abdd99230b20af311453aeef99c033d81cb320e4e795",
+      "size": 257550
     },
     {
       "id": "kiwindow",
