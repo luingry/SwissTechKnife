@@ -714,18 +714,29 @@
       "name": "Clicket",
       "tagline": "Record keyboard and mouse once, replay it with one key, exactly as you did it.",
       "description": "Record keys, clicks, the wheel and the mouse path itself, sample by sample with the real timing, and replay it on its original clock with a hotkey or a mouse side button: once, a set number of times, while held or as a toggle. Or build macros step by step from keyboard, mouse, text, delay, loop, command, open and PowerShell script steps; a script's param() block becomes a settings form in the editor. A floating macro pad plays macros without taking focus, and one hotkey stops everything.\n\nClicket runs in its own process, started with SwissTechKnife, so nothing in SwissTechKnife can delay a macro and its hotkeys work while this window is closed. Open the Clicket window from the module page.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "icon": "M3.5,19 L6.5,11 L8.5,17 M8.5,14 C8.5,12 10.8,10.6 13.6,10.6 C16.2,10.6 18,11.8 18,13.4 C18,15.1 15.8,16.4 13,16.4 C10.6,16.4 8.5,15.6 8.5,14 Z M17.2,10.6 C15.8,7 12.6,5.2 7.5,5.6 M18.4,10.4 C18.2,6.8 16,4.4 11.5,3.6",
       "accent": "#8FD14F",
       "iconImage": "icons/clicket.png",
       "iconBackground": "#82C547",
       "window": true,
       "homepage": "https://github.com/luingry/Clicket",
-      "package": "https://github.com/luingry/Clicket/releases/download/v1.2.0/clicket-1.2.0.zip",
-      "sha256": "8c6604519343e787ba1dadbc1e56a73983e861aa76f43343037b67a8bdaf3a40",
-      "size": 273683,
+      "package": "https://github.com/luingry/Clicket/releases/download/v1.2.1/clicket-1.2.1.zip",
+      "sha256": "793949cb3f80712b2e7d877a7c5e1a6bfa67f89783bdd89d763833d23914147e",
+      "size": 288031,
       "minHostVersion": "0.5.1",
       "releaseNotes": [
+        {
+          "version": "1.2.1",
+          "date": "2026-12-28",
+          "notes": [
+            "Imported macros arrive turned off, without a hotkey and off the pad. One that runs commands, scripts or files shows everything it would run before you import it.",
+            "The stop hotkey works even while a macro holds or taps Ctrl, Alt, Shift or Win, and while a hotkey field is waiting for keys.",
+            "Hotkeys come back after unlocking the PC or waking it from sleep.",
+            "If the macro library is in use by another program, Clicket says so and leaves the file untouched.",
+            "Exporting a recorded macro reminds you that the file includes the keys typed while recording."
+          ]
+        },
         {
           "version": "1.2.0",
           "date": "2026-12-27",
@@ -804,11 +815,18 @@
       "iconBackground": "#131112",
       "homepage": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker",
       "minHostVersion": "0.7.0",
-      "version": "1.1.0",
-      "package": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker/releases/download/v1.1.0/basilisk-battery-1.1.0.zip",
-      "sha256": "1d82dd8dd07b0f989172cf7a8bea23b1f14a56671b72ef536b54318afd328017",
-      "size": 26723,
+      "version": "1.1.1",
+      "package": "https://github.com/luingry/razer-bzlskv3pro-battery-tracker/releases/download/v1.1.1/basilisk-battery-1.1.1.zip",
+      "sha256": "13dca3c88c1865636957be30cf6cac5c4898565e7a4d6b75bb5ff71b4c72a245",
+      "size": 26979,
       "releaseNotes": [
+        {
+          "version": "1.1.1",
+          "date": "2026-12-28",
+          "notes": [
+            "The battery keeps updating while the Basilisk Battery app is open as administrator."
+          ]
+        },
         {
           "version": "1.1.0",
           "date": "2026-12-24",
