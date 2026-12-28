@@ -306,16 +306,28 @@
       "name": "AQ Tracker",
       "tagline": "Codex and Claude quotas always in sight, in a floating widget.",
       "description": "Tracks the 5-hour and weekly quotas of Codex and Claude, with reset countdowns, an exhaustion forecast and estimated usage cost from local history. The floating widget shows up by itself when agents are working or completions are unread.\n\nAQ Tracker runs in its own process, started and supervised by SwissTechKnife. On first run it brings over the preferences and quota history of an installed Agent Quota Tracker and shares its Claude sign-in; the two never run at the same time.",
-      "version": "0.32.2",
+      "version": "0.32.3",
       "icon": "M12,3 A9,9 0 1 1 11.99,3 Z M12,8 A4,4 0 1 1 11.99,8 Z M12,12 L18.5,5.5",
       "accent": "#63C28F",
       "iconImage": "icons/aq-tracker.png",
       "iconBackground": "#F7F2EA",
       "homepage": "https://github.com/luingry/aq-tracker",
-      "package": "https://github.com/luingry/aq-tracker/releases/download/v0.32.2/aq-tracker-0.32.2.zip",
-      "sha256": "a56afd70602105849d0d4e90d70b144069a91a93a49237f21aa2fc8f5d8cb8b9",
-      "size": 4569920,
+      "package": "https://github.com/luingry/aq-tracker/releases/download/v0.32.3/aq-tracker-0.32.3.zip",
+      "sha256": "62646b601bdf8daa2c7b2ec17918b0b12cae2b91cbabe48a678b5b7c5984c68a",
+      "size": 4028040,
       "releaseNotes": [
+        {
+          "version": "0.32.3",
+          "date": "2026-12-28",
+          "notes": [
+            "The Claude sign-in survives a token file that is briefly in use and a shutdown in the middle of a renewal, instead of asking you to connect again.",
+            "The widget no longer offers updates for the installed Agent Quota Tracker: SwissTechKnife keeps the module up to date.",
+            "The daily quota history is kept when its file is temporarily unavailable, and a damaged file is set aside instead of discarded.",
+            "The module starts a single tracker even when several start requests arrive together, and always asks it to close when stopped.",
+            "The tracker reconnects to Codex sooner when the connection closes, without using the processor meanwhile.",
+            "Updated the bundled SQLite library."
+          ]
+        },
         {
           "version": "0.32.2",
           "date": "2026-11-23",
@@ -511,16 +523,26 @@
       "name": "Kiwindow",
       "tagline": "Save where every window sits and put them all back with one click.",
       "description": "Arrange your windows across your monitors, capture the layout, and Kiwindow puts every window back in place whenever you want: it reopens what is closed (apps, files, Explorer folders), restores sizes, maximized windows and stacking order.\n\nEdit a layout on a map of your monitors, keep as many profiles as you like and apply them from the notification-area menu. Profiles are shared with the standalone Kiwindow app.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "icon": "M4,5 L10.5,5 L10.5,19 L4,19 Z M13.5,5 L20,5 L20,10.5 L13.5,10.5 Z M13.5,13.5 L20,13.5 L20,19 L13.5,19 Z",
       "accent": "#8CC63F",
       "iconImage": "icons/kiwindow.png",
       "iconBackground": "#292624",
       "homepage": "https://github.com/luingry/Kiwindow",
-      "package": "https://github.com/luingry/Kiwindow/releases/download/v1.0.0/kiwindow-1.0.0.zip",
-      "sha256": "3360e91a1d6ca1366ef65d1b5b41db50bba62b1e1fea3129b9eb33964b14870d",
-      "size": 83012,
+      "package": "https://github.com/luingry/Kiwindow/releases/download/v1.0.1/kiwindow-1.0.1.zip",
+      "sha256": "9410fb9e12349e8ac5359254d70e7521f529523651a347af278d73441c69ca1e",
+      "size": 85073,
       "releaseNotes": [
+        {
+          "version": "1.0.1",
+          "date": "2026-12-28",
+          "notes": [
+            "Capturing always records the right program for each window, even after Windows has been on for days.",
+            "A layout survives a crash or power loss while it is being saved.",
+            "Only one layout is applied at a time, whether you start it from the page or the notification-area menu.",
+            "Profiles no longer keep the full command line of each program, only what is needed to reopen it. Existing profiles are cleaned up the next time you save them."
+          ]
+        },
         {
           "version": "1.0.0",
           "date": "2026-10-23",
