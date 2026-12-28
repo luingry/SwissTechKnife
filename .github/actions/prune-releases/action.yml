@@ -1,0 +1,22 @@
+name: Prune releases
+description: Keeps the 3 most recent releases of the calling repository (docs/MODULES.md, "Releases kept").
+
+# Used by the release workflow of every module, in a job of its own that needs the publishing job:
+#
+#   prune:
+#     needs: release
+#     runs-on: ubuntu-latest
+#     permissions:
+#       contents: write
+#     steps:
+#       - uses: luingry/SwissTechKnife/.github/actions/prune-releases@main
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        & "$env:GITHUB_ACTION_PATH/../../../scripts/prune-releases.ps1" -Repo $env:GITHUB_REPOSITORY -Apply
+        exit 0

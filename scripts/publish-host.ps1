@@ -3,7 +3,7 @@
       1. builds the installer (scripts/build.ps1 -Installer),
       2. creates (or updates) the GitHub release v<version> with the installer attached,
       3. writes the "host" entry of catalog/catalog.json: version, installer URL, sha256, size, releaseNotes,
-      4. deletes older GitHub releases (and their tags) so only the newest -KeepReleases (default 3) remain.
+      4. deletes the GitHub releases past the 3 most recent (scripts/prune-releases.ps1).
     Commit and push catalog.json afterwards: running apps see the update at their next check.
 
     powershell -File scripts/publish-host.ps1 -Notes "Primeira nota.", "Segunda nota."
@@ -23,10 +23,7 @@ param(
     [switch]$SkipRelease,
     [string]$InstallerPath,
     # Defaults to the GitHub release asset URL; a bare file name is resolved relative to catalog.json.
-    [string]$InstallerUrl,
-    # Host releases (vX.Y.Z) kept on GitHub after publishing; older ones are deleted with their tags.
-    [ValidateRange(1, 100)]
-    [int]$KeepReleases = 3
+    [string]$InstallerUrl
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -93,19 +90,9 @@ if (-not $SkipRelease) {
         if ($served -ne $sha256) { throw "Release asset hash $served does not match the local installer $sha256." }
     } finally { Remove-Item $check -ErrorAction SilentlyContinue }
 
-    # Keep only the newest $KeepReleases host releases; the catalog only ever points at the latest one.
-    $ErrorActionPreference = 'Continue'
-    $tags = @(& gh release list --repo $Repo --limit 200 --json tagName --jq '.[].tagName' 2>$null)
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning 'Could not list releases; old releases were not pruned.'
-        $tags = @()
-    }
-    $tags = @($tags | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Substring(1) } -Descending)
-    foreach ($tag in ($tags | Select-Object -Skip $KeepReleases)) {
-        & gh release delete $tag --repo $Repo --yes --cleanup-tag
-        if ($LASTEXITCODE -ne 0) { Write-Warning "Could not delete release $tag." } else { Write-Host "  pruned release $tag" }
-    }
-    $ErrorActionPreference = 'Stop'
+    # The release is out: a failed cleanup must not stop the catalog entry below. The next release tries again.
+    try { & (Join-Path $PSScriptRoot 'prune-releases.ps1') -Repo $Repo -Apply }
+    catch { Write-Warning "Old releases were not all deleted: $($_.Exception.Message)" }
 }
 
 # catalog.json "host" entry (written as text so the rest of the file keeps its formatting)

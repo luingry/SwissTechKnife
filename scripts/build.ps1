@@ -18,6 +18,7 @@ dotnet build (Join-Path $root 'SwissTechKnife.sln') -c $Configuration -nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 dotnet run --project (Join-Path $root 'tests/SwissTechKnife.Tests/SwissTechKnife.Tests.csproj') -c $Configuration --no-build
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+& (Join-Path $PSScriptRoot 'test-prune-releases.ps1')
 
 if ($Installer) {
     $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |

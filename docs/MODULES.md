@@ -99,6 +99,30 @@ Release notes for the catalog come from an optional `releaseNotes` list in the p
 
 `releaseNotes` is a list of `{ "version", "date": "yyyy-MM-dd", "notes": ["…"] }` (English, one sentence per change): the details dialog shows them in **Release notes** (up to the current version, marked **Current**), and the update confirmation shows the versions being installed. `iconImage` (put it in `catalog/icons/`) is the module's own icon and replaces the vector `icon` once loaded; it is cached for offline use and refreshed once per session. It must be a 256×256, fully opaque, full-bleed square (rule and tool in `docs/DESIGN_SYSTEM.md`, *Icons*): the host fills the whole tile with it and rounds the corners, so a margin or a plate of its own shows as a border. `iconBackground` is its edge color. An entry without `package`/`sha256` shows as **Coming soon**. The host verifies SHA-256, extracts into a staging folder, validates `module.json` (id, version, entry, SDK) and only then swaps it in. A newer catalog `version` shows **Update available**. `minHostVersion` (optional, `x.y.z`) is the oldest SwissTechKnife that can run that package, e.g. when it implements a newer SDK interface such as `IModuleWindow` (0.5.1): older hosts (from 0.5.2) show **Requires SwissTechKnife x.y.z** and do not install, update or repair it. The sync workflow keeps the field as it is, so set it by hand in `catalog/catalog.json` when a module starts needing a newer host.
 
+### Releases kept
+
+Only the **3 most recent releases** stay available on GitHub, in this repository and in every module's. `scripts/prune-releases.ps1` is the one implementation of the rule:
+
+- It runs only after a release was published. A module's release workflow ends with a job of its own, so a failed cleanup never undoes or blocks a release, and the next one tries again:
+
+  ```yaml
+  prune:
+    needs: release   # the job that publishes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: luingry/SwissTechKnife/.github/actions/prune-releases@main
+  ```
+
+  The host's releases are published from a PC, so `scripts/publish-host.ps1` calls the script itself.
+- Three releases always have a place among the 3: the newest, the one GitHub marks as **Latest** (`releases/latest` feeds the apps' own update checks and the README links) and the one the published catalog downloads from (it can lag behind a new release). The most recent others fill what is left. A repository with two kinds of release, such as SmoothMice (`vX` and `module-vX`), still keeps 3 in total.
+- Deleting a release deletes its files and notes for good. **Git tags stay**, so the source of every version can still be built.
+- Drafts are neither counted nor deleted. A published pre-release counts like any other release.
+- Nothing may link to a fixed version's download, except the catalog: READMEs and update checks use `releases/latest`.
+
+`powershell -File scripts/prune-releases.ps1 -Repo <owner>/<repo>` lists what would be deleted, and deletes only with `-Apply`. `scripts/test-prune-releases.ps1` checks the rule against a fake `gh`.
+
 ## 5. Rules
 
 - Use only design-system keys (`docs/DESIGN_SYSTEM.md`); no native-looking controls, no hard-coded colors.

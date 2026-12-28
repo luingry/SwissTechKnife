@@ -65,7 +65,7 @@ When a check finds a newer version, Settings shows a notice and a toast; *Update
 ## Releasing
 
 1. Bump `<Version>` in `Directory.Build.props` and commit.
-2. `powershell -File scripts/publish-host.ps1 -Notes "Nota 1.", "Nota 2."` builds the installer, creates the GitHub release `v<version>`, checks the served file's hash and writes the catalog `"host"` entry.
+2. `powershell -File scripts/publish-host.ps1 -Notes "Nota 1.", "Nota 2."` builds the installer, creates the GitHub release `v<version>`, checks the served file's hash, deletes the releases past the 3 most recent ([Releases kept](MODULES.md#releases-kept)) and writes the catalog `"host"` entry.
 3. Module packages whose catalog `package` is a local file name: upload them to the release (`gh release upload`) and set the absolute URL, `sha256` and `size` in `catalog/catalog.json`.
 4. Commit and push `catalog/catalog.json`: installs pick the update up at their next check.
 
