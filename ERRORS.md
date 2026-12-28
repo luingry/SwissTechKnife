@@ -1,5 +1,13 @@
 # Resolved errors
 
+## 2026-12-28 — The host grew to 730 MB private, 150 threads and 12,000 handles in two days
+
+- Symptom: memory, threads and handles only went up; another 860 MB of Frameboise screenshots stayed mapped. The host alone, in a fresh profile, uses 66 MB in the notification area and 105 MB once its window was opened, so the host was not the cause.
+- Cause: the process has one finalizer thread, shared by every module, and it was hung. Tamarillo (up to 0.7.1) tried the HEIC encoder through WPF at each start; the codec failed without leaving its lock, and the finalizer waited for that lock forever. Nothing with a finalizer (bitmaps, handles, threads, COM objects) was released any more, in any module. Details: `ERRORS.md` in the Tamarillo repository.
+- Solution: Tamarillo no longer tries it, and has a test for it. Rule added to `docs/MODULES.md`, *Rules*.
+- How to recognize it: threads that pile up in `GC.WaitForPendingFinalizers`, and one thread that `GetThreadWaitChain` shows on `CritSec: Abandoned`.
+- Tried without gain: collecting and compacting after the window hides (102 MB before and after; the managed heap is only 8 MB).
+
 ## 2026-12-24 — "Check for updates" keeps failing for 10 minutes although GitHub is reachable (0.6.3, 0.7.0)
 
 - Symptom: every check ended after 60 s with `[Catalog] … No answer from raw.githubusercontent.com within 60 s.`, without the `[Network] … using IPv4` line. `netstat` showed the host in `SYN_SENT` to one dead IPv6 address after another, never trying IPv4. It worked again by itself 10 minutes after the first failure.
