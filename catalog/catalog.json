@@ -791,11 +791,20 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.8.1",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.1/frameboise-0.8.1.zip",
-      "sha256": "29274d0818d4d6d0433d247560b02040252f09238704d6ef0a472500e82db949",
-      "size": 637249,
+      "version": "0.8.2",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.2/frameboise-0.8.2.zip",
+      "sha256": "818cea2fae1238ca70bf8572cf5d9f2c0fbcb07d7fbeafdde0d6c86d1848026c",
+      "size": 642032,
       "releaseNotes": [
+        {
+          "version": "0.8.2",
+          "date": "2026-12-28",
+          "notes": [
+            "A recording that is interrupted is no longer lost: the usual card shows what was saved until then.",
+            "If the recorder stops responding after you end a recording, Frameboise recovers by itself and you can record again.",
+            "Settings are kept when another program is holding their file while Frameboise starts."
+          ]
+        },
         {
           "version": "0.8.1",
           "date": "2026-12-28",
