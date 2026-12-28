@@ -149,6 +149,23 @@ _wheel -= notches * 120;
 
 - **Test it**: 15 messages of 8 must do exactly what one of 120 does.
 
+## 6. README
+
+Every module repository uses the same README, written for the person who will use the tool. [Kiwindow](https://github.com/luingry/Kiwindow) is the reference. In this order:
+
+1. Centered header: logo (112 px), name, one bold sentence with the benefit and one plain sentence below it.
+2. Badges, `flat-square`: release (in the module's accent color), SwissTechKnife module, Windows, runtime, interface language, license when there is one.
+3. Navigation line: download or install, how it works, SwissTechKnife module, for developers.
+4. A current screenshot, with made-up data and an `alt` that describes it.
+5. **Why**: the problem in two or three sentences, then the benefits as short bullets.
+6. **Getting started**: numbered steps from the download to the first result.
+7. **How it works**: a "You want to… | Do this" table, then one section per feature that needs it.
+8. **SwissTechKnife module** (when there is also a standalone app), **Where your data lives**, **Good to know**, **Requirements**.
+9. **For developers**: the few commands to build and links to `docs/` and `ERRORS.md`. Anything longer goes to `docs/DEVELOPMENT.md`.
+10. **License**.
+
+Use the names shown in the interface, in bold. When a change makes the README or its screenshot wrong, update them in the same change.
+
 ## Conversion notes
 
 | App | Notes |

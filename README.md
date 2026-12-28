@@ -43,11 +43,16 @@ SwissTechKnife is a lightweight app that brings many tools together as **modules
 
 | Module | What it does |
 |---|---|
-| **SmoothMice** | Smooth mouse scrolling across Windows, with per-app tuning and no interference with games. |
-| **Tamarillo** | Hold Ctrl + Alt + Shift while dragging files and pick what to do from a wheel: convert, resize, compress, recognize text and more. |
-| **Kiwindow** | Save where every window sits across your monitors and put them all back with one click, reopening what is closed. |
-| **Winput LAN** | *Coming soon:* one mouse and keyboard for several PCs on your network. |
-| **AQ Tracker** | *Coming soon.* |
+| **[SmoothMice](https://github.com/luingry/smoothmice)** | Smooth mouse scrolling across Windows, with per-app profiles and an option to step aside in games. |
+| **[Tamarillo](https://github.com/luingry/Tamarillo)** | Hold Ctrl + Alt + Shift while dragging files and pick what to do from a wheel: convert, resize, compress, recognize text and more. |
+| **[Frameboise](https://github.com/luingry/Frameboise)** | Screenshots with a real annotation editor, scrolling ones included, plus video and GIF recording. |
+| **[Clicket](https://github.com/luingry/Clicket)** | Record the keyboard and mouse once and replay it with one key, exactly as you did it. |
+| **[Kiwindow](https://github.com/luingry/Kiwindow)** | Save where every window sits across your monitors and put them all back with one click, reopening what is closed. |
+| **[Winput LAN](https://github.com/luingry/WinputLan)** | One mouse and keyboard for several PCs on your local network. |
+| **[Cachalot](https://github.com/luingry/Cachalot)** | Paste a link, get the file: videos, music, photos, galleries and torrents from more than 1,800 sites. |
+| **[AQ Tracker](https://github.com/luingry/aq-tracker)** | Codex and Claude quotas always in sight, in a floating widget. |
+| **[PadTide](https://github.com/luingry/padtide)** | The battery of your GameSir Nova 2 Lite, always in sight. |
+| **[Basilisk Battery](https://github.com/luingry/razer-bzlskv3pro-battery-tracker)** | The battery of your Razer Basilisk V3 Pro, in the notification area. |
 
 New modules show up in the list automatically as soon as they're published.
 
