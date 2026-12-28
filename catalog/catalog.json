@@ -201,16 +201,26 @@
       "name": "SmoothMice",
       "tagline": "Smooth mouse scrolling, with per-app profiles.",
       "description": "Smooths mouse wheel scrolling across Windows, with configurable animation and acceleration, per-app profiles and automatic game detection so it never gets in the way.\n\nSmoothMice runs in its own process, started alongside SwissTechKnife, so nothing in SwissTechKnife can delay scrolling. Open the SmoothMice window from the module page.",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "icon": "M12,3 C8.7,3 6,5.7 6,9 L6,15 C6,18.3 8.7,21 12,21 C15.3,21 18,18.3 18,15 L18,9 C18,5.7 15.3,3 12,3 Z M12,7 L12,10",
       "accent": "#F2A65A",
       "iconImage": "icons/smooth-mice.png",
       "iconBackground": "#ECE6DD",
       "homepage": "https://github.com/luingry/SmoothMice",
-      "package": "https://github.com/luingry/smoothmice/releases/download/module-v3.1.0/smooth-mice-3.1.0.zip",
-      "sha256": "132ddbbafda944c266dec84e000a4be791d240d44185c2e7b1ea66c917755cc8",
-      "size": 521437,
+      "package": "https://github.com/luingry/smoothmice/releases/download/module-v3.1.1/smooth-mice-3.1.1.zip",
+      "sha256": "0d943dea899827f6a9164594b3f5a9a222b7f88d9425fa9c64aa16a767d4a294",
+      "size": 528475,
       "releaseNotes": [
+        {
+          "version": "3.1.1",
+          "date": "2026-12-28",
+          "notes": [
+            "Smoothing is renewed when you unlock the PC or it wakes from sleep, so it no longer stays off until a restart.",
+            "Saving settings no longer holds up the mouse on a slow disk.",
+            "SmoothMice always closes with SwissTechKnife, and retries less often when something else keeps it from starting.",
+            "Diagnostic logs stay in the module's data folder, and only the 5 most recent are kept."
+          ]
+        },
         {
           "version": "3.1.0",
           "date": "2026-10-28",
