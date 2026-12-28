@@ -158,12 +158,20 @@ namespace SwissTechKnife.Core
             }
         }
 
-        /// <summary>Deletes a module folder now, or queues it for the next start if a file is locked.</summary>
+        /// <summary>
+        /// Deletes a module folder now, or queues it for the next start if a file is locked. A folder that holds an installed
+        /// version, or the one to go back to, is left alone: change the state first, then delete.
+        /// </summary>
         public void DeleteOrQueue(string directory)
         {
             if (!_paths.IsModuleFolder(directory))
             {
                 Log.Warn(Source, "Not deleting " + directory + ": it is not a folder of its own under modules");
+                return;
+            }
+            if (HoldsInstalled(directory, InstalledFolders()))
+            {
+                Log.Warn(Source, "Not deleting " + directory + ": it holds an installed version");
                 return;
             }
             if (TryDelete(directory))
@@ -189,7 +197,7 @@ namespace SwissTechKnife.Core
                 HashSet<string> keep = InstalledFolders();
                 // Only folders under modules/, and never one holding a version installed since it was queued
                 // (the sweep below clears what is left around it).
-                _state.PendingDeletes.RemoveAll(d => !_paths.IsModuleFolder(d) || keep.Any(k => IsSameOrInside(k, d)) || TryDelete(d));
+                _state.PendingDeletes.RemoveAll(d => !_paths.IsModuleFolder(d) || HoldsInstalled(d, keep) || TryDelete(d));
                 if (_state.PendingDeletes.Count != before)
                 {
                     SaveLocked();
@@ -235,8 +243,11 @@ namespace SwissTechKnife.Core
             Modules.SelectMany(m => new[] { m, m.Previous }).Where(m => m != null).Select(m => Path.GetFullPath(FolderOf(m))),
             StringComparer.OrdinalIgnoreCase);
 
-        private static bool IsSameOrInside(string folder, string parent) =>
-            (folder + "\\").StartsWith(Path.GetFullPath(parent).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+        private static bool HoldsInstalled(string directory, HashSet<string> installed)
+        {
+            string parent = Path.GetFullPath(directory).TrimEnd('\\') + "\\";
+            return installed.Any(folder => (folder + "\\").StartsWith(parent, StringComparison.OrdinalIgnoreCase));
+        }
 
         private void SweepOrphanFolders()
         {

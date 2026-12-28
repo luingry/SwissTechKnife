@@ -38,6 +38,9 @@ namespace SwissTechKnife.Tests
             Run("An update of a disabled module is settled when it is enabled", UpdateSettledLater);
             Run("A failed update that loads from files goes back with a restart", UpdateGoesBackAfterRestart);
             Run("A version that failed is not reinstalled automatically", FailedVersionNotRepaired);
+            Run("A repaired module keeps its files after it starts", RepairKeepsFiles);
+            Run("Going back needs the files of the version before", GoBackNeedsFiles);
+            Run("The folder of an installed version is never deleted", InstalledFolderNotDeleted);
             Run("An exception is traced to the module that threw it", ExceptionOwner);
             Run("Three crashes soon after starting turn off the module they point to", CrashLoopTurnsOff);
             Run("Crashes no module can be blamed for leave the modules stopped once", CrashLoopUnknown);
@@ -383,6 +386,86 @@ namespace SwissTechKnife.Tests
                 Assert(host.Manager.RepairMissingAsync().GetAwaiter().GetResult().Count == 0 && host.Item.Installed.Version == "1.0.0", "the failed version is skipped");
                 host.Publish("1.1.1");
                 Assert(host.Manager.RepairMissingAsync().GetAwaiter().GetResult().Count == 1 && host.Item.Installed.Version == "1.1.1", "a newer one repairs the module");
+            }
+        }
+
+        private static void RepairKeepsFiles()
+        {
+            foreach (bool wholeFolder in new[] { true, false })
+            {
+                using (var host = new ModuleHost())
+                {
+                    string what = wholeFolder ? "whole folder missing: " : "only the DLL missing: ";
+                    host.Publish("1.0.0");
+                    host.Install();
+                    string first = host.Folder;
+                    if (wholeFolder)
+                    {
+                        Directory.Delete(first, true);
+                    }
+                    else
+                    {
+                        File.Delete(Path.Combine(first, host.Item.Installed.Manifest.EntryAssembly));
+                    }
+                    host.Restart();
+                    Assert(!host.Runtime.IsActive("demo"), what + "nothing to start");
+                    Assert(host.Manager.RepairMissingAsync().GetAwaiter().GetResult().Count == 1 && host.Runtime.IsActive("demo"), what + "repaired and running");
+                    string entry = Path.Combine(host.Folder, host.Item.Installed.Manifest.EntryAssembly);
+                    Assert(!SpinWait.SpinUntil(() => !File.Exists(entry), 1000), what + "the files that were just installed were deleted");
+                    Assert(host.State.Find("demo").Previous == null, what + "there is no version to go back to");
+                    Assert(wholeFolder || WaitUntil(() => !Directory.Exists(first)), what + "the damaged folder is deleted");
+
+                    host.Restart();
+                    Assert(host.Runtime.IsActive("demo") && host.Manager.RepairMissingAsync().GetAwaiter().GetResult().Count == 0, what + "the next start has nothing to repair");
+                }
+            }
+        }
+
+        private static void GoBackNeedsFiles()
+        {
+            using (var host = new ModuleHost())
+            {
+                host.Publish("1.0.0");
+                host.Install();
+                host.Manager.SetEnabled(host.Item, false);
+                host.Publish("1.1.0");
+                host.Install();
+                host.State.SetEnabled("demo", true);
+                foreach (string folder in Directory.GetDirectories(host.Paths.ModuleRoot("demo")))
+                {
+                    Directory.Delete(folder, true);
+                }
+                host.Restart();
+                Assert(host.Item.Installed.Version == "1.1.0" && host.Item.Installed.FailedVersion == null && host.Item.PageError != null, "nothing to go back to: the version stays");
+                Assert(host.Manager.RepairMissingAsync().GetAwaiter().GetResult().Count == 1 && host.Runtime.IsActive("demo"), "and is repaired");
+            }
+        }
+
+        private static void InstalledFolderNotDeleted()
+        {
+            using (var sandbox = new Sandbox())
+            {
+                StateStore state = StateWith(sandbox, "demo");
+                InstalledModule current = state.Find("demo");
+                current.Previous = new InstalledModule { Id = "demo", Version = "0.9.0", Folder = "0.9.0", Manifest = Manifest("demo") };
+                string root = sandbox.Paths.ModuleRoot("demo");
+                string[] folders = new[] { "1.0.0", "0.9.0", "0.8.0" }.Select(v => Path.Combine(root, v)).ToArray();
+                foreach (string folder in folders)
+                {
+                    Directory.CreateDirectory(folder);
+                }
+                foreach (string folder in folders.Concat(new[] { root, folders[0].ToUpperInvariant() + "\\" }))
+                {
+                    state.DeleteOrQueue(folder);
+                }
+                Assert(Directory.Exists(folders[0]) && Directory.Exists(folders[1]), "the installed version and the one to go back to stay");
+                Assert(!Directory.Exists(folders[2]), "any other version goes");
+                state.ConfirmUpdate("demo");
+                state.DeleteOrQueue(folders[1]);
+                Assert(Directory.Exists(folders[0]) && !Directory.Exists(folders[1]), "the replaced version goes once the update is settled");
+                state.Remove("demo");
+                state.DeleteOrQueue(root);
+                Assert(!Directory.Exists(root), "uninstalling deletes everything");
             }
         }
 

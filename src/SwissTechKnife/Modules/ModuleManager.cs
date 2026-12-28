@@ -200,13 +200,18 @@ namespace SwissTechKnife.Modules
                 {
                     throw new ModuleInstallException(Strings.Get("AddressNotSecure"));
                 }
+                // The version that last started, unless its files are gone (a repair). Decided before installing: the new
+                // files may take over the folder name of the missing ones.
+                InstalledModule working = previous?.Previous ?? previous;
+                if (working != null && !await Task.Run(() => HasFiles(working)))
+                {
+                    working = null;
+                }
                 var progress = new Progress<double>(value => item.Progress = value);
                 InstalledModule installed = await _installer.InstallAsync(entry, packageUri, progress, CancellationToken.None);
                 if (previous != null)
                 {
-                    // The version that last started, unless its files are gone (a repair).
-                    InstalledModule working = previous.Previous ?? previous;
-                    installed.Previous = await Task.Run(() => File.Exists(EntryPath(working))) ? working : null;
+                    installed.Previous = IsSameFolder(working, installed) ? null : working;
                     installed.Enabled = previous.Enabled;
                     installed.ShowTrayIcon = previous.ShowTrayIcon;
                 }
@@ -228,7 +233,7 @@ namespace SwissTechKnife.Modules
                 }
                 foreach (InstalledModule old in new[] { previous, previous?.Previous })
                 {
-                    if (old != null && old != installed.Previous && old.Folder != installed.Folder)
+                    if (old != null && old != installed.Previous && !IsSameFolder(old, installed))
                     {
                         _state.DeleteOrQueue(_runtime.InstallDirectory(old));
                     }
@@ -397,7 +402,7 @@ namespace SwissTechKnife.Modules
             {
                 Exception root = ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
                 Log.Error(Source, "Activation failed for " + item.Id + " " + item.Installed.Version, root);
-                if (item.Installed.Previous != null)
+                if (item.Installed.Previous != null && HasFiles(item.Installed.Previous))
                 {
                     return GoBack(item);
                 }
@@ -465,6 +470,10 @@ namespace SwissTechKnife.Modules
             string directory = _runtime.InstallDirectory(version);
             _ = Task.Run(() => _state.DeleteOrQueue(directory));
         }
+
+        private bool HasFiles(InstalledModule version) => File.Exists(EntryPath(version));
+
+        private static bool IsSameFolder(InstalledModule a, InstalledModule b) => string.Equals(a?.Folder, b.Folder, StringComparison.OrdinalIgnoreCase);
 
         private string EntryPath(InstalledModule version) => Path.Combine(_runtime.InstallDirectory(version), version.Manifest.EntryAssembly);
 
