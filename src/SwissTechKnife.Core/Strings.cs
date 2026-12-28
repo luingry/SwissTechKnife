@@ -92,6 +92,11 @@ namespace SwissTechKnife.Core
             ["NoSettingsInVersion"] = "This module has no settings in this version.",
             ["SettingsOpenFailed"] = "The settings couldn't be opened: {0}",
             ["SomethingWentWrong"] = "Something went wrong: {0}",
+            ["ModuleWentBack"] = "{0} {1} couldn't start. SwissTechKnife went back to version {2}.",
+            ["ModuleWentBackRestart"] = "{0} {1} couldn't start. Restart SwissTechKnife to go back to version {2}.",
+            ["ModuleTurnedOff"] = "{0} was turned off because SwissTechKnife closed unexpectedly {1} times soon after starting. Its settings were kept.",
+            ["ModulesNotStarted"] = "SwissTechKnife closed unexpectedly {0} times soon after starting, so your modules were not started this time.",
+            ["StartModules"] = "Start modules",
 
             // Update checks
             ["HostUpdateToast"] = "SwissTechKnife update available: {0}. See Settings.",
@@ -152,6 +157,8 @@ namespace SwissTechKnife.Core
             ["UpdateHashMismatch"] = "The downloaded installer doesn't match the catalog (SHA-256). Nothing was changed.",
             ["UpdateDownloadFailed"] = "Couldn't download the update. Check your connection and try again.",
             ["DownloadIncomplete"] = "The download was incomplete. Try again.",
+            ["DownloadTooLarge"] = "The download is larger than expected and was stopped. Nothing was changed.",
+            ["AddressNotSecure"] = "The catalog points to an address that isn't secure (https). Nothing was changed.",
             ["InstallerChanged"] = "The downloaded installer was changed or removed. Try again.",
             ["InstallerNotStarted"] = "The installer didn't start.",
             ["InstallerNotStartedDetail"] = "The installer didn't start: {0}",
@@ -167,6 +174,7 @@ namespace SwissTechKnife.Core
             ["PackageNoManifest"] = "The package doesn't contain module.json.",
             ["PackageWrongModule"] = "The package belongs to another module and was rejected.",
             ["PackageBadVersion"] = "The package has an invalid version.",
+            ["PackageWrongVersion"] = "The package isn't the version the catalog announces and was rejected.",
             ["PackageNeedsNewerHost"] = "This module needs a newer version of SwissTechKnife. Update the app first.",
             ["PackageBadEntry"] = "The package doesn't point to a valid entry point.",
 
@@ -260,6 +268,11 @@ namespace SwissTechKnife.Core
             ["NoSettingsInVersion"] = "Este módulo não oferece configurações nesta versão.",
             ["SettingsOpenFailed"] = "As configurações não puderam ser abertas: {0}",
             ["SomethingWentWrong"] = "Algo deu errado: {0}",
+            ["ModuleWentBack"] = "{0} {1} não conseguiu iniciar. O SwissTechKnife voltou para a versão {2}.",
+            ["ModuleWentBackRestart"] = "{0} {1} não conseguiu iniciar. Reinicie o SwissTechKnife para voltar à versão {2}.",
+            ["ModuleTurnedOff"] = "{0} foi desativado porque o SwissTechKnife fechou inesperadamente {1} vezes logo depois de iniciar. As configurações dele foram mantidas.",
+            ["ModulesNotStarted"] = "O SwissTechKnife fechou inesperadamente {0} vezes logo depois de iniciar, por isso seus módulos não foram iniciados desta vez.",
+            ["StartModules"] = "Iniciar módulos",
 
             ["HostUpdateToast"] = "Atualização do SwissTechKnife disponível: {0}. Veja em Configurações.",
             ["ModuleUpdatesOne"] = "1 atualização de módulo disponível.",
@@ -317,6 +330,8 @@ namespace SwissTechKnife.Core
             ["UpdateHashMismatch"] = "O instalador baixado não confere com o catálogo (SHA-256). Nada foi alterado.",
             ["UpdateDownloadFailed"] = "Não foi possível baixar a atualização. Verifique a conexão e tente de novo.",
             ["DownloadIncomplete"] = "O download terminou incompleto. Tente de novo.",
+            ["DownloadTooLarge"] = "O download é maior que o esperado e foi interrompido. Nada foi alterado.",
+            ["AddressNotSecure"] = "O catálogo aponta para um endereço que não é seguro (https). Nada foi alterado.",
             ["InstallerChanged"] = "O instalador baixado foi alterado ou removido. Tente de novo.",
             ["InstallerNotStarted"] = "O instalador não iniciou.",
             ["InstallerNotStartedDetail"] = "O instalador não iniciou: {0}",
@@ -331,6 +346,7 @@ namespace SwissTechKnife.Core
             ["PackageNoManifest"] = "O pacote não contém module.json.",
             ["PackageWrongModule"] = "O pacote pertence a outro módulo e foi recusado.",
             ["PackageBadVersion"] = "O pacote tem uma versão inválida.",
+            ["PackageWrongVersion"] = "O pacote não é da versão anunciada no catálogo e foi recusado.",
             ["PackageNeedsNewerHost"] = "Este módulo precisa de uma versão mais nova do SwissTechKnife. Atualize o app primeiro.",
             ["PackageBadEntry"] = "O pacote não aponta para um ponto de entrada válido.",
 

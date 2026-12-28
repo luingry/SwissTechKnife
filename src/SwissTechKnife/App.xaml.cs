@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime;
+using System.Runtime.ExceptionServices;
+using System.Security;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -26,6 +28,7 @@ namespace SwissTechKnife
         private ModuleTrayIcons _moduleTray;
         private ModuleManager _manager;
         private ShellViewModel _shell;
+        private StartGuard _guard;
 
         public static Version HostVersion { get; } = typeof(App).Assembly.GetName().Version;
 
@@ -53,7 +56,7 @@ namespace SwissTechKnife
             Log.Info(Source, "Starting " + HostVersionText);
 
             DispatcherUnhandledException += OnDispatcherUnhandledException;
-            AppDomain.CurrentDomain.UnhandledException += (s, args) => Log.Error(Source, "Unhandled exception", args.ExceptionObject as Exception);
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             TaskScheduler.UnobservedTaskException += (s, args) =>
             {
                 Log.Error(Source, "Unobserved task exception", args.Exception);
@@ -75,6 +78,7 @@ namespace SwissTechKnife
             Strings.SetLanguage(_settings.Current.Language);
             var state = new StateStore(paths);
             ShellViewModel shell = null;
+            _guard = new StartGuard(paths);
             _runtime = new ModuleRuntime(paths, module => new ModuleContext(
                 module,
                 Path.Combine(paths.ModuleRoot(module.Id), module.Folder),
@@ -88,13 +92,13 @@ namespace SwissTechKnife
                     shell?.ShowModule(id);
                 }));
             var catalogClient = new CatalogClient(paths) { FallbackUri = CatalogClient.BundledCatalogUri(AppDomain.CurrentDomain.BaseDirectory) };
-            var manager = new ModuleManager(paths, state, catalogClient, new PackageInstaller(paths, SdkInfo.ContractVersion), _runtime);
+            var manager = new ModuleManager(paths, state, catalogClient, new PackageInstaller(paths, SdkInfo.ContractVersion), _runtime, _guard);
             Func<Uri> catalogUri = () => CatalogClient.ResolveCatalogUri(
                 Environment.GetEnvironmentVariable("STK_CATALOG") ?? _settings.Current.Catalog,
                 AppDomain.CurrentDomain.BaseDirectory);
             string exePath = System.Reflection.Assembly.GetEntryAssembly().Location;
             shell = new ShellViewModel(manager, catalogUri, Restart, HostVersionText, _settings, exePath, ApplyTray,
-                new HostUpdater(paths), ExitForUpdate);
+                new HostUpdater(paths), ExitForUpdate, _guard);
             _manager = manager;
             _shell = shell;
             bool atLogin = e.Args.Any(a => string.Equals(a, StartupRegistration.StartupArgument, StringComparison.OrdinalIgnoreCase));
@@ -133,17 +137,28 @@ namespace SwissTechKnife
             _ = InitializeModulesAsync(state, manager, shell);
         }
 
-        private static async Task InitializeModulesAsync(StateStore state, ModuleManager manager, ShellViewModel shell)
+        private async Task InitializeModulesAsync(StateStore state, ModuleManager manager, ShellViewModel shell)
         {
             try
             {
-                await Task.Run(() =>
+                StartVerdict verdict = await Task.Run(() =>
                 {
                     state.Load();
                     state.CollectGarbage();
+                    return _guard.Begin(state);
                 });
                 manager.LoadInstalled();
-                manager.ActivateStartupModules();
+                manager.IsPaused = !verdict.StartModules;
+                if (verdict.StartModules)
+                {
+                    manager.ActivateStartupModules();
+                }
+                shell.ShowStartNotice(verdict);
+                if (shell.HasStartNotice && !_window.IsVisible)
+                {
+                    EnsureTray(); // Started in the notification area: say it there too.
+                    _tray.ShowHint(shell.StartNotice);
+                }
             }
             catch (Exception ex)
             {
@@ -275,6 +290,7 @@ namespace SwissTechKnife
         /// </summary>
         private void ExitForUpdate()
         {
+            _guard.Exiting();
             _exitWatchdog = new System.Threading.Timer(_ =>
             {
                 Log.Warn(Source, "Exit for the update is taking too long; ending the process");
@@ -283,6 +299,34 @@ namespace SwissTechKnife
                 Environment.Exit(0);
             }, null, TimeSpan.FromSeconds(15), System.Threading.Timeout.InfiniteTimeSpan);
             _window?.ExitApplication();
+        }
+
+        /// <summary>
+        /// The process is about to end: note which module did it before anything else. The attributes let access
+        /// violations in native code called by a module reach this handler too.
+        /// </summary>
+        [HandleProcessCorruptedStateExceptions, SecurityCritical]
+        private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            var exception = e.ExceptionObject as Exception;
+            string module = null;
+            try
+            {
+                module = _runtime?.OwnerOf(exception);
+            }
+            finally
+            {
+                _guard?.Crashed(module);
+                Log.Error(Source, "Unhandled exception from " + (module ?? "an unknown source"), exception);
+                Log.Flush();
+            }
+        }
+
+        /// <summary>Windows is signing out or shutting down and may end the process before <see cref="OnExit"/>.</summary>
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            _guard?.Exiting();
+            base.OnSessionEnding(e);
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -295,6 +339,7 @@ namespace SwissTechKnife
 
         protected override void OnExit(ExitEventArgs e)
         {
+            _guard?.Exiting();
             try
             {
                 _moduleTray?.Dispose();

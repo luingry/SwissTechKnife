@@ -100,6 +100,10 @@ namespace SwissTechKnife.Core
                 {
                     throw new HostUpdateException(Strings.Get("DownloadIncomplete"), ex);
                 }
+                catch (DownloadTooLargeException ex)
+                {
+                    throw new HostUpdateException(Strings.Get("DownloadTooLarge"), ex);
+                }
                 finally
                 {
                     TryDelete(partial);
@@ -115,17 +119,48 @@ namespace SwissTechKnife.Core
         /// The elevated shell launch can block for good after the installer is already running (seen when the app
         /// runs inside another app's package container), so the signal file is watched while the launch is still
         /// pending, and the launch runs on its own background thread that never holds up the exit.
+        /// The installer stays open, readable but not writable or replaceable, from this last hash until it is running,
+        /// so the file that runs is the file that was checked. Readers (UAC and Setup itself included) are not affected.
         /// </remarks>
         public async Task<(InstallerStartResult Result, int ExitCode)> StartInstallerAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, CancellationToken cancellationToken)
         {
             // The file sat on disk since the download: verify again right before running it.
-            bool intact = await Task.Run(() => File.Exists(installerPath) && FileDownload.HashEquals(FileDownload.HashFile(installerPath), release.Sha256), cancellationToken).ConfigureAwait(false);
-            if (!intact)
+            FileStream installer = await Task.Run(() => OpenVerified(installerPath, release.Sha256), cancellationToken).ConfigureAwait(false);
+            if (installer == null)
             {
                 TryDelete(installerPath);
                 throw new HostUpdateException(Strings.Get("InstallerChanged"));
             }
+            using (installer)
+            {
+                // The open file's own path: a link on the way to it cannot lead anywhere else.
+                string verifiedPath = FileRedirection.FinalPath(installer.SafeFileHandle) ?? installerPath;
+                return await StartVerifiedAsync(verifiedPath, release, runningVersion, mutexName, appPath, cancellationToken).ConfigureAwait(false);
+            }
+        }
 
+        /// <summary>The installer, held so that nothing can change, delete or rename it; null when it is not the expected file.</summary>
+        private static FileStream OpenVerified(string path, string sha256)
+        {
+            FileStream stream = null;
+            try
+            {
+                stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920);
+                if (FileDownload.HashEquals(FileDownload.Hash(stream), sha256))
+                {
+                    return stream;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Log.Warn(Source, "Installer unavailable: " + ex.Message);
+            }
+            stream?.Dispose();
+            return null;
+        }
+
+        private async Task<(InstallerStartResult Result, int ExitCode)> StartVerifiedAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, CancellationToken cancellationToken)
+        {
             string log = Path.Combine(_paths.Downloads, "host-update-" + VersionText.ParseOrZero(release.Version) + ".log");
             TryDelete(SignalFile);
             TryDelete(log);

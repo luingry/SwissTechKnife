@@ -16,15 +16,33 @@ namespace SwissTechKnife.Core
         }
     }
 
+    /// <summary>More bytes than the catalog announced, or than any download may have.</summary>
+    public sealed class DownloadTooLargeException : Exception
+    {
+        public DownloadTooLargeException(long limit)
+            : base($"Download larger than {limit} bytes.")
+        {
+        }
+    }
+
     /// <summary>Streams http/https/file URIs to disk while hashing, so nothing is read twice.</summary>
     public static class FileDownload
     {
+        /// <summary>No module package or installer comes close to this, whatever the catalog says.</summary>
+        public const long MaxBytes = 512L * 1024 * 1024;
+
         /// <summary>
         /// Copies <paramref name="uri"/> to a new file at <paramref name="destination"/> and returns its SHA-256
         /// (lowercase hex). Progress goes from 0 to <paramref name="progressScale"/>.
+        /// Stops as soon as the content exceeds <paramref name="expectedSize"/> (when known) or <see cref="MaxBytes"/>.
         /// </summary>
         public static async Task<string> CopyAsync(Uri uri, string destination, long expectedSize, IProgress<double> progress, double progressScale, CancellationToken cancellationToken)
         {
+            if (expectedSize > MaxBytes)
+            {
+                throw new DownloadTooLargeException(MaxBytes);
+            }
+            long limit = expectedSize > 0 ? expectedSize : MaxBytes;
             using (SHA256 sha = SHA256.Create())
             using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
@@ -47,11 +65,19 @@ namespace SwissTechKnife.Core
                 using (response)
                 using (input)
                 {
+                    if (total > limit)
+                    {
+                        throw new DownloadTooLargeException(limit);
+                    }
                     var buffer = new byte[81920];
                     long read = 0;
                     int count;
                     while ((count = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
                     {
+                        if (read + count > limit)
+                        {
+                            throw new DownloadTooLargeException(limit);
+                        }
                         sha.TransformBlock(buffer, 0, count, null, 0);
                         await output.WriteAsync(buffer, 0, count, cancellationToken).ConfigureAwait(false);
                         read += count;
@@ -73,8 +99,16 @@ namespace SwissTechKnife.Core
         /// <summary>SHA-256 of a file on disk (lowercase hex).</summary>
         public static string HashFile(string path)
         {
-            using (SHA256 sha = SHA256.Create())
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920))
+            {
+                return Hash(stream);
+            }
+        }
+
+        /// <summary>SHA-256 of an open stream, from its current position to the end (lowercase hex).</summary>
+        public static string Hash(Stream stream)
+        {
+            using (SHA256 sha = SHA256.Create())
             {
                 return ToHex(sha.ComputeHash(stream));
             }

@@ -20,28 +20,31 @@ namespace SwissTechKnife.Core
             {
                 using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    var buffer = new StringBuilder(1024);
-                    uint length = GetFinalPathNameByHandle(stream.SafeFileHandle, buffer, (uint)buffer.Capacity, 0);
-                    if (length == 0 || length >= buffer.Capacity)
-                    {
-                        return false;
-                    }
-                    string final = buffer.ToString();
-                    if (final.StartsWith(@"\\?\UNC\", StringComparison.Ordinal))
-                    {
-                        final = @"\\" + final.Substring(8);
-                    }
-                    else if (final.StartsWith(@"\\?\", StringComparison.Ordinal))
-                    {
-                        final = final.Substring(4);
-                    }
-                    return !string.Equals(final, Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+                    string final = FinalPath(stream.SafeFileHandle);
+                    return final != null && !string.Equals(final, Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is EntryPointNotFoundException)
             {
                 return false;
             }
+        }
+
+        /// <summary>Where an open file really is, with every link and redirection resolved; null when it can't be told.</summary>
+        internal static string FinalPath(SafeFileHandle file)
+        {
+            var buffer = new StringBuilder(1024);
+            uint length = GetFinalPathNameByHandle(file, buffer, (uint)buffer.Capacity, 0);
+            if (length == 0 || length >= buffer.Capacity)
+            {
+                return null;
+            }
+            string final = buffer.ToString();
+            if (final.StartsWith(@"\\?\UNC\", StringComparison.Ordinal))
+            {
+                return @"\\" + final.Substring(8);
+            }
+            return final.StartsWith(@"\\?\", StringComparison.Ordinal) ? final.Substring(4) : final;
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

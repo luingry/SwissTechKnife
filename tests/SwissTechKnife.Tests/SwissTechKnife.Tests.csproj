@@ -11,6 +11,7 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <ProjectReference Include="..\..\src\SwissTechKnife\SwissTechKnife.csproj" />
     <ProjectReference Include="..\..\src\SwissTechKnife.Core\SwissTechKnife.Core.csproj" />
     <ProjectReference Include="..\..\src\SwissTechKnife.Sdk\SwissTechKnife.Sdk.csproj" />
   </ItemGroup>

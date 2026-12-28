@@ -8,6 +8,14 @@
 - How to recognize it: threads that pile up in `GC.WaitForPendingFinalizers`, and one thread that `GetThreadWaitChain` shows on `CritSec: Abandoned`.
 - Tried without gain: collecting and compacting after the window hides (102 MB before and after; the managed heap is only 8 MB).
 
+## 2026-12-28 — One module could keep the whole app from starting, and a bad module update had no way back (0.8.2)
+
+- Symptom: a module whose exception escaped on a background thread (or that crashed in native code) ended the host, again on every start. An update that failed to start left the module broken until the next release.
+- Cause: modules share the host's process, and nothing remembered how the last starts ended. `ModuleManager.InstallAsync` deleted the replaced version before the new one had started.
+- Solution: `StartGuard` journals each start for its first 60 s; after three crashes the module they point to is turned off (or, when none can be named, no module starts that time). `InstalledModule.Previous` keeps the replaced version until `TryActivate` succeeds; if it fails, `GoBack` restores it and `FailedVersion` keeps `RepairMissingAsync` from installing the failed one again.
+- Avoid: only delete the old version of something after the new one has proven itself. An end without a recorded exception is not a crash by itself (Task Manager, power loss): it counts only in the middle of an activation or when Windows logged event 1000 for that process id.
+- Related traps: on .NET Framework `Directory.Delete(path, recursive: true)` fails on a folder that contains a junction; delete the junction by itself first. Code loaded with `Assembly.LoadFrom` stays locked until exit even when its `Initialize` failed. A repair may install into the folder name of the version whose files went missing, so "is the old version still there?" has to be asked before installing; `StateStore.DeleteOrQueue` also refuses a folder that holds an installed version.
+
 ## 2026-12-24 — "Check for updates" keeps failing for 10 minutes although GitHub is reachable (0.6.3, 0.7.0)
 
 - Symptom: every check ended after 60 s with `[Catalog] … No answer from raw.githubusercontent.com within 60 s.`, without the `[Network] … using IPv4` line. `netstat` showed the host in `SYN_SENT` to one dead IPv6 address after another, never trying IPv4. It worked again by itself 10 minutes after the first failure.

@@ -67,7 +67,17 @@ namespace SwissTechKnife.Core
             return new Uri(Path.GetFullPath(path));
         }
 
-        public static Uri ResolvePackageUri(Uri catalogUri, string package) => new Uri(catalogUri, package);
+        /// <summary>
+        /// Address of a package, installer or icon named by a catalog. It must be https; only a catalog on this computer
+        /// (a development feed) may also name local files and local servers.
+        /// </summary>
+        public static bool TryResolve(Uri catalogUri, string address, out Uri uri) =>
+            Uri.TryCreate(catalogUri, address, out uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || ((catalogUri.IsFile || catalogUri.IsLoopback) && (uri.IsFile || IsAllowed(uri))));
+
+        /// <summary>https, or http to this computer (development and tests).</summary>
+        private static bool IsAllowed(Uri uri) =>
+            uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
 
         /// <summary>Last resort when the catalog is unreachable and nothing is cached (e.g. first start offline).</summary>
         public Uri FallbackUri { get; set; }
@@ -235,12 +245,14 @@ namespace SwissTechKnife.Core
 
         /// <summary>
         /// GET with the shared client. HttpClient reports its own timeout as a cancellation, which callers rightly let
-        /// through as "the user gave up"; here it becomes the network failure it is.
+        /// through as "the user gave up"; here it becomes the network failure it is. Only https is used, also after a redirect.
         /// </summary>
         /// <param name="etag">Asks for the content only if it no longer has this ETag (304 otherwise).</param>
         internal static async Task<HttpResponseMessage> GetAsync(HttpClient http, Uri uri, HttpCompletionOption completion, CancellationToken cancellationToken, string etag = null)
         {
+            RequireAllowed(uri);
             http = http ?? SharedHttp.Value;
+            HttpResponseMessage response;
             try
             {
                 using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
@@ -249,12 +261,30 @@ namespace SwissTechKnife.Core
                     {
                         request.Headers.TryAddWithoutValidation("If-None-Match", etag);
                     }
-                    return await http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
+                    response = await http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
             {
                 throw new HttpRequestException($"No answer from {uri.Host} within {http.Timeout.TotalSeconds:0.#} s.", ex);
+            }
+            try
+            {
+                RequireAllowed(response.RequestMessage?.RequestUri ?? uri);
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
+            return response;
+        }
+
+        private static void RequireAllowed(Uri uri)
+        {
+            if (!IsAllowed(uri))
+            {
+                throw new HttpRequestException("Only https addresses are used, not " + uri);
             }
         }
 
@@ -312,7 +342,12 @@ namespace SwissTechKnife.Core
         private static HttpClient CreateHttp()
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var client = new HttpClient(new Ipv4Fallback(new HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(60) };
+            var client = new HttpClient(new Ipv4Fallback(new HttpClientHandler()))
+            {
+                Timeout = TimeSpan.FromSeconds(60),
+                // What is read into memory (catalog, icons); packages and installers are streamed with their own limit.
+                MaxResponseContentBufferSize = 16 * 1024 * 1024,
+            };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("SwissTechKnife/" + typeof(CatalogClient).Assembly.GetName().Version);
             return client;
         }

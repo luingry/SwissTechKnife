@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -33,6 +35,8 @@ namespace SwissTechKnife.Modules
         private readonly Dictionary<string, ActiveModule> _active = new Dictionary<string, ActiveModule>(StringComparer.Ordinal);
         // Code replaced by Unload: old instances may still run leftover callbacks that resolve their own dependencies.
         private readonly List<LoadedCode> _retired = new List<LoadedCode>();
+        // Every assembly a module brought in. Read from whatever thread is crashing.
+        private readonly ConcurrentDictionary<Assembly, string> _owners = new ConcurrentDictionary<Assembly, string>();
 
         public ModuleRuntime(HostPaths paths, Func<InstalledModule, ModuleContext> contextFactory)
         {
@@ -54,6 +58,30 @@ namespace SwissTechKnife.Modules
 
         /// <summary>True if the module's files are locked by this process (file load mode).</summary>
         public bool HoldsFileLocks(string id) => _code.TryGetValue(id, out LoadedCode code) && code.FromFile;
+
+        /// <summary>The module whose code threw, going by the innermost frame that belongs to one; null if none does. Any thread.</summary>
+        public string OwnerOf(Exception exception)
+        {
+            if (exception == null)
+            {
+                return null;
+            }
+            // The cause first: wrappers are thrown by whoever noticed.
+            string owner = OwnerOf(exception.InnerException);
+            if (owner != null)
+            {
+                return owner;
+            }
+            foreach (StackFrame frame in new StackTrace(exception, fNeedFileInfo: false).GetFrames() ?? new StackFrame[0])
+            {
+                Assembly assembly = frame.GetMethod()?.Module.Assembly;
+                if (assembly != null && _owners.TryGetValue(assembly, out owner))
+                {
+                    return owner;
+                }
+            }
+            return null;
+        }
 
         public string InstallDirectory(InstalledModule module) => Path.Combine(_paths.ModuleRoot(module.Id), module.Folder);
 
@@ -166,12 +194,13 @@ namespace SwissTechKnife.Modules
 
             string assemblyPath = Path.Combine(folder, module.Manifest.EntryAssembly);
             Assembly assembly = module.Manifest.LoadsFromFile ? Assembly.LoadFrom(assemblyPath) : LoadIntoMemory(assemblyPath);
+            _owners[assembly] = module.Id;
             Type type = assembly.GetType(module.Manifest.EntryType, throwOnError: true);
             if (!typeof(IModule).IsAssignableFrom(type) || type.IsAbstract || type.GetConstructor(Type.EmptyTypes) == null)
             {
                 throw new InvalidOperationException(module.Manifest.EntryType + " must be a concrete IModule with a public parameterless constructor.");
             }
-            var code = new LoadedCode(module.Version, folder, type, module.Manifest.LoadsFromFile);
+            var code = new LoadedCode(module.Id, module.Version, folder, type, module.Manifest.LoadsFromFile);
             code.Assemblies.Add(assembly);
             _code[module.Id] = code;
             return type;
@@ -232,7 +261,7 @@ namespace SwissTechKnife.Modules
             return null;
         }
 
-        private static Assembly Probe(LoadedCode code, string name)
+        private Assembly Probe(LoadedCode code, string name)
         {
             string candidate = Path.Combine(code.Folder, name + ".dll");
             if (!File.Exists(candidate))
@@ -243,6 +272,7 @@ namespace SwissTechKnife.Modules
             {
                 Assembly dependency = code.FromFile ? Assembly.LoadFrom(candidate) : LoadIntoMemory(candidate);
                 code.Assemblies.Add(dependency);
+                _owners[dependency] = code.Id;
                 return dependency;
             }
             catch (Exception ex)
@@ -279,14 +309,16 @@ namespace SwissTechKnife.Modules
 
         private sealed class LoadedCode
         {
-            public LoadedCode(string version, string folder, Type entryType, bool fromFile)
+            public LoadedCode(string id, string version, string folder, Type entryType, bool fromFile)
             {
+                Id = id;
                 Version = version;
                 Folder = folder;
                 EntryType = entryType;
                 FromFile = fromFile;
             }
 
+            public string Id { get; }
             public string Version { get; }
             public string Folder { get; }
             public Type EntryType { get; }

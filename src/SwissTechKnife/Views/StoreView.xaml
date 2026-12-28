@@ -75,6 +75,41 @@
             <TextBlock Text="{infra:Loc Modules}" Style="{StaticResource Text.Display}" />
             <TextBlock Style="{StaticResource Text.Paragraph}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,6,0,0"
                        Text="{infra:Loc StoreSubtitle}" />
+            <!-- After repeated crashes: a module was turned off, or none was started. -->
+            <Border Background="{StaticResource Brush.Warning.Soft}" CornerRadius="{StaticResource Radius.Md}" Padding="14,10" Margin="0,20,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasStartNotice}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Out}" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{StaticResource Brush.Warning}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding StartNotice}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" TextTrimming="None" Margin="12,0" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Style="{StaticResource Button.Ghost}" Content="{Binding StartNoticeAction}" MinHeight="28" Padding="10,0" VerticalAlignment="Center"
+                            Foreground="{StaticResource Brush.Warning}" Command="{Binding StartNoticeCommand}" />
+                    <Button Grid.Column="3" Style="{StaticResource Button.Icon.Sm}" ui:Ui.Icon="&#xE711;" Margin="6,0,0,0" VerticalAlignment="Center"
+                            ToolTip="{infra:Loc Close}" AutomationProperties.Name="{infra:Loc Close}" Command="{Binding DismissStartNoticeCommand}"
+                            Visibility="{Binding CanDismissStartNotice, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+            </Border>
         </StackPanel>
 
         <!-- Toolbar -->

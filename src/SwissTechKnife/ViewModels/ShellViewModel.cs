@@ -67,9 +67,12 @@ namespace SwissTechKnife.ViewModels
         private bool _isSettingsActive;
         private string _storeSignature;
         private string _sidebarSignature;
+        private readonly StartGuard _guard;
+        private ModuleItem _turnedOff;
 
-        public ShellViewModel(ModuleManager manager, Func<Uri> catalogUri, Action restart, string hostVersion, SettingsStore settings, string exePath, Action<bool> applyTray, HostUpdater hostUpdater, Action exitForUpdate)
+        public ShellViewModel(ModuleManager manager, Func<Uri> catalogUri, Action restart, string hostVersion, SettingsStore settings, string exePath, Action<bool> applyTray, HostUpdater hostUpdater, Action exitForUpdate, StartGuard guard)
         {
+            _guard = guard;
             _settings = settings;
             var hostUpdate = new HostUpdateViewModel(hostUpdater, hostVersion, Notify, exitForUpdate);
             Settings = new SettingsViewModel(settings, exePath, applyTray, () => ReloadCatalogAsync(force: true, announce: true), Notify, hostUpdate);
@@ -92,7 +95,12 @@ namespace SwissTechKnife.ViewModels
             _sidebarView = new ListCollectionView(manager.Items) { Filter = o => ((ModuleItem)o).IsEnabled };
             _searchDebounce = new DispatcherTimer(TimeSpan.FromMilliseconds(140), DispatcherPriority.Input, (s, e) => ApplySearch(), Dispatcher.CurrentDispatcher);
             _searchDebounce.Stop();
-            manager.Changed += (s, e) => RefreshLists();
+            manager.Changed += (s, e) =>
+            {
+                RefreshLists();
+                RefreshStartNotice();
+            };
+            manager.WentBack += message => Notify(message, NotificationKind.Error);
             manager.ToggleHandler = SetEnabled;
             manager.Reloading += OnModuleReloading;
             manager.Reloaded += OnModuleReloaded;
@@ -114,6 +122,8 @@ namespace SwissTechKnife.ViewModels
             CheckHostUpdateCommand = new AsyncCommand(_ => ReloadCatalogAsync(force: true, announce: true, openHostUpdate: true),
                 _ => CatalogState != CatalogState.Loading && !Settings.HostUpdate.IsBusy, ex => ReportError(ex));
             RestartCommand = new RelayCommand(_ => _restart());
+            StartNoticeCommand = new RelayCommand(_ => ActOnStartNotice());
+            DismissStartNoticeCommand = new RelayCommand(_ => DismissStartNotice());
             DismissToastCommand = new RelayCommand(p => DismissToast(p as Toast));
             RetryPageCommand = new RelayCommand(_ => RetryPage(), _ => _currentModule != null);
             CheckModuleUpdateCommand = new AsyncCommand(p => CheckModuleUpdateAsync((ModuleItem)p),
@@ -166,6 +176,10 @@ namespace SwissTechKnife.ViewModels
         public ICommand CheckModuleUpdateCommand { get; }
         public ICommand RestartCommand { get; }
         public ICommand DismissToastCommand { get; }
+
+        /// <summary>Turns the module of <see cref="StartNotice"/> on again, or starts the modules left stopped.</summary>
+        public ICommand StartNoticeCommand { get; }
+        public ICommand DismissStartNoticeCommand { get; }
         public ICommand RetryPageCommand { get; }
         public ICommand RequestUpdateCommand { get; }
         public ICommand CancelUpdateCommand { get; }
@@ -448,6 +462,63 @@ namespace SwissTechKnife.ViewModels
             _catalogState == CatalogState.Offline ? Strings.Get("CatalogOffline")
             : _catalogState == CatalogState.Failed ? Strings.Get("CatalogFailed")
             : null;
+
+        /// <summary>What was done about repeated crashes: a module turned off, or no module started this time. Null = nothing.</summary>
+        public string StartNotice =>
+            _turnedOff != null ? Strings.Format("ModuleTurnedOff", _turnedOff.Name, StartGuard.Threshold)
+            : _manager.IsPaused ? Strings.Format("ModulesNotStarted", StartGuard.Threshold)
+            : null;
+
+        public bool HasStartNotice => StartNotice != null;
+
+        public string StartNoticeAction => Strings.Get(_turnedOff != null ? "EnableModule" : "StartModules");
+
+        /// <summary>The modules are still stopped, so that notice stays; the other one is only information.</summary>
+        public bool CanDismissStartNotice => _turnedOff != null;
+
+        public void ShowStartNotice(StartVerdict verdict)
+        {
+            _turnedOff = verdict.TurnedOff == null ? null : _manager.Find(verdict.TurnedOff);
+            RaiseStartNotice();
+        }
+
+        private void ActOnStartNotice()
+        {
+            if (_turnedOff != null)
+            {
+                SetEnabled(_turnedOff, true); // The notice goes with it, see RefreshStartNotice.
+            }
+            else if (_manager.IsPaused)
+            {
+                _guard.Watch();
+                _manager.ActivateStartupModules();
+                RaiseStartNotice();
+            }
+        }
+
+        private void DismissStartNotice()
+        {
+            _turnedOff = null;
+            RaiseStartNotice();
+            _ = Task.Run(() => _guard.ForgetTurnedOff());
+        }
+
+        /// <summary>The module was turned on or uninstalled, here or anywhere else.</summary>
+        private void RefreshStartNotice()
+        {
+            if (_turnedOff != null && (_turnedOff.IsEnabled || !_turnedOff.IsInstalled))
+            {
+                DismissStartNotice();
+            }
+        }
+
+        private void RaiseStartNotice()
+        {
+            OnPropertyChanged(nameof(StartNotice));
+            OnPropertyChanged(nameof(HasStartNotice));
+            OnPropertyChanged(nameof(StartNoticeAction));
+            OnPropertyChanged(nameof(CanDismissStartNotice));
+        }
 
         public bool IsListEmpty => !IsCatalogLoading && _storeView.IsEmpty;
 
@@ -816,7 +887,10 @@ namespace SwissTechKnife.ViewModels
             bool update = item.IsInstalled;
             try
             {
-                await _manager.InstallAsync(item);
+                if (!await _manager.InstallAsync(item))
+                {
+                    return; // Went back to the version before, which WentBack already reported.
+                }
                 if (item.RestartRequired)
                 {
                     Notify(Strings.Format("ModuleUpdatedRestart", item.Name), NotificationKind.Info);
@@ -1053,6 +1127,7 @@ namespace SwissTechKnife.ViewModels
         private void OnLanguageChanged()
         {
             OnPropertyChanged(nameof(CatalogMessage));
+            RaiseStartNotice();
             RefreshEmptyState();
             foreach (ModuleItem item in _manager.Items)
             {

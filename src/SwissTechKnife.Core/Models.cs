@@ -229,6 +229,14 @@ namespace SwissTechKnife.Core
         /// <summary>The module has its own notification-area icon while enabled.</summary>
         [DataMember(Name = "trayIcon", Order = 7, EmitDefaultValue = false)]
         public bool ShowTrayIcon { get; set; }
+
+        /// <summary>The version an update replaced, kept on disk until this one has started once.</summary>
+        [DataMember(Name = "previous", Order = 8, EmitDefaultValue = false)]
+        public InstalledModule Previous { get; set; }
+
+        /// <summary>An update that did not start on this PC and was undone: never installed again automatically.</summary>
+        [DataMember(Name = "failedVersion", Order = 9, EmitDefaultValue = false)]
+        public string FailedVersion { get; set; }
     }
 
     [DataContract]
@@ -248,7 +256,7 @@ namespace SwissTechKnife.Core
     [DataContract]
     public sealed class HostSettings
     {
-        /// <summary>Catalog location: http(s) URL, absolute path, or a path relative to the app folder.</summary>
+        /// <summary>Catalog location: https URL, absolute path, or a path relative to the app folder.</summary>
         [DataMember(Name = "catalog", Order = 0, EmitDefaultValue = false)]
         public string Catalog { get; set; }
 
