@@ -881,11 +881,18 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.8.2",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.2/frameboise-0.8.2.zip",
-      "sha256": "818cea2fae1238ca70bf8572cf5d9f2c0fbcb07d7fbeafdde0d6c86d1848026c",
-      "size": 642032,
+      "version": "0.8.3",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.3/frameboise-0.8.3.zip",
+      "sha256": "c3dfab03df1d281cabe6137955de54e39f725c22e42a2996b2ceaa87279d6aff",
+      "size": 642373,
       "releaseNotes": [
+        {
+          "version": "0.8.3",
+          "date": "2026-12-28",
+          "notes": [
+            "Video: fixes recordings that could stop after about a second on computers whose screen is on an Intel graphics card."
+          ]
+        },
         {
           "version": "0.8.2",
           "date": "2026-12-28",
