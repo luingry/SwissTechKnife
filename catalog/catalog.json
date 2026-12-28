@@ -784,11 +784,18 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.7.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.7.0/frameboise-0.7.0.zip",
-      "sha256": "a0240eaed5a92e6968ba31876205ffcacbbf4c7c7b1329d81cbf08560ba49f1f",
-      "size": 626177,
+      "version": "0.8.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.0/frameboise-0.8.0.zip",
+      "sha256": "666c5c1f2e5a92ea29a036f45a94923cfbd2e65022940ad43ed7f91c5f874db7",
+      "size": 626942,
       "releaseNotes": [
+        {
+          "version": "0.8.0",
+          "date": "2026-12-28",
+          "notes": [
+            "Frameboise also works without SwissTechKnife: the installer on the release page has the same tool as an app of its own, with an icon in the notification area and the option to start with Windows."
+          ]
+        },
         {
           "version": "0.7.0",
           "date": "2026-12-27",
