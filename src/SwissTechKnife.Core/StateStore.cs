@@ -25,13 +25,34 @@ namespace SwissTechKnife.Core
             {
                 _state = loaded ?? new HostState();
                 _state.Modules = (_state.Modules ?? new List<InstalledModule>())
-                    .Where(m => m != null && ModuleId.IsValid(m.Id) && m.Manifest != null && !string.IsNullOrEmpty(m.Folder))
+                    .Where(IsUsable)
                     .GroupBy(m => m.Id)
                     .Select(g => g.Last())
                     .ToList();
+                foreach (InstalledModule module in _state.Modules.Where(m => m.Previous != null && (m.Previous.Id != m.Id || !IsUsable(m.Previous))))
+                {
+                    module.Previous = null;
+                }
                 _state.PendingDeletes = _state.PendingDeletes ?? new List<string>();
             }
         }
+
+        /// <summary>An entry whose code can only come from its own folder under modules/.</summary>
+        private bool IsUsable(InstalledModule module)
+        {
+            if (module == null || !ModuleId.IsValid(module.Id) || module.Manifest == null)
+            {
+                return false;
+            }
+            if (HostPaths.IsPlainName(module.Folder) && HostPaths.IsPlainName(module.Manifest.EntryAssembly) && _paths.IsModuleFolder(FolderOf(module)))
+            {
+                return true;
+            }
+            Log.Warn(Source, "Skipped " + module.Id + ": its files are not in the modules folder");
+            return false;
+        }
+
+        private string FolderOf(InstalledModule module) => Path.Combine(_paths.ModuleRoot(module.Id), module.Folder);
 
         public IReadOnlyList<InstalledModule> Modules
         {
@@ -104,9 +125,47 @@ namespace SwissTechKnife.Core
             }
         }
 
-        /// <summary>Deletes a folder now, or queues it for the next start if a file is locked.</summary>
+        /// <summary>The installed version started: returns the one it replaced, no longer needed, or null.</summary>
+        public InstalledModule ConfirmUpdate(string id)
+        {
+            lock (_gate)
+            {
+                InstalledModule module = _state.Modules.FirstOrDefault(m => m.Id == id);
+                InstalledModule previous = module?.Previous;
+                if (previous != null)
+                {
+                    module.Previous = null;
+                    SaveLocked();
+                }
+                return previous;
+            }
+        }
+
+        /// <summary>Puts the replaced version back, with the user's current switches, and remembers which update failed.</summary>
+        public InstalledModule UndoUpdate(string id)
+        {
+            lock (_gate)
+            {
+                int index = _state.Modules.FindIndex(m => m.Id == id);
+                InstalledModule failed = _state.Modules[index];
+                InstalledModule previous = failed.Previous;
+                previous.Enabled = failed.Enabled;
+                previous.ShowTrayIcon = failed.ShowTrayIcon;
+                previous.FailedVersion = failed.Version;
+                _state.Modules[index] = previous;
+                SaveLocked();
+                return previous;
+            }
+        }
+
+        /// <summary>Deletes a module folder now, or queues it for the next start if a file is locked.</summary>
         public void DeleteOrQueue(string directory)
         {
+            if (!_paths.IsModuleFolder(directory))
+            {
+                Log.Warn(Source, "Not deleting " + directory + ": it is not a folder of its own under modules");
+                return;
+            }
             if (TryDelete(directory))
             {
                 return;
@@ -127,7 +186,10 @@ namespace SwissTechKnife.Core
             lock (_gate)
             {
                 int before = _state.PendingDeletes.Count;
-                _state.PendingDeletes.RemoveAll(TryDelete);
+                HashSet<string> keep = InstalledFolders();
+                // Only folders under modules/, and never one holding a version installed since it was queued
+                // (the sweep below clears what is left around it).
+                _state.PendingDeletes.RemoveAll(d => !_paths.IsModuleFolder(d) || keep.Any(k => IsSameOrInside(k, d)) || TryDelete(d));
                 if (_state.PendingDeletes.Count != before)
                 {
                     SaveLocked();
@@ -168,14 +230,22 @@ namespace SwissTechKnife.Core
             }
         }
 
+        /// <summary>Installed versions, and the ones kept to go back to.</summary>
+        private HashSet<string> InstalledFolders() => new HashSet<string>(
+            Modules.SelectMany(m => new[] { m, m.Previous }).Where(m => m != null).Select(m => Path.GetFullPath(FolderOf(m))),
+            StringComparer.OrdinalIgnoreCase);
+
+        private static bool IsSameOrInside(string folder, string parent) =>
+            (folder + "\\").StartsWith(Path.GetFullPath(parent).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
         private void SweepOrphanFolders()
         {
-            var keep = new HashSet<string>(Modules.Select(m => Path.GetFullPath(Path.Combine(_paths.ModuleRoot(m.Id), m.Folder))), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> keep = InstalledFolders();
             foreach (string moduleRoot in Directory.EnumerateDirectories(_paths.Modules))
             {
                 foreach (string folder in Directory.EnumerateDirectories(moduleRoot))
                 {
-                    if (!keep.Contains(Path.GetFullPath(folder)))
+                    if (!keep.Contains(Path.GetFullPath(folder)) && _paths.IsModuleFolder(folder))
                     {
                         TryDelete(folder);
                     }

@@ -17,7 +17,7 @@ using SwissTechKnife.Core;
 
 namespace SwissTechKnife.Tests
 {
-    internal static class Program
+    internal static partial class Program
     {
         private static int _failed;
         private static int _passed;
@@ -55,6 +55,7 @@ namespace SwissTechKnife.Tests
             Run("Every UI string has a pt-BR translation; unknown languages fall back to English", Localization);
             Run("Catalog tile images are opaque, full-bleed 256 px squares", CatalogTileImages);
             Run("The theme alone makes scrolling follow the wheel delta (SmoothMice, touchpads)", WheelFollowsDelta);
+            RunReliability();
 
             Console.WriteLine();
             Console.WriteLine($"{_passed} passed, {_failed} failed");
@@ -326,6 +327,7 @@ namespace SwissTechKnife.Tests
             {
                 string source = sandbox.FeedFile("SwissTechKnife-0.4.0-setup.exe", "installer bytes");
                 HostRelease release = Release("0.4.0", Sha("installer bytes"));
+                release.Size = "installer bytes".Length;
                 var updater = new HostUpdater(sandbox.Paths);
                 string path = updater.DownloadAsync(release, new Uri(source), null, CancellationToken.None).GetAwaiter().GetResult();
                 Assert(path == Path.Combine(sandbox.Paths.Downloads, "SwissTechKnife-0.4.0-setup.exe"), "lands in downloads: " + path);
@@ -546,8 +548,17 @@ namespace SwissTechKnife.Tests
         private static void PackageUris()
         {
             var http = new Uri("https://example.com/feed/catalog.json");
-            Assert(CatalogClient.ResolvePackageUri(http, "a-1.0.0.zip").ToString() == "https://example.com/feed/a-1.0.0.zip", "relative http");
-            Assert(CatalogClient.ResolvePackageUri(http, "https://cdn.example.com/a.zip").Host == "cdn.example.com", "absolute wins");
+            Assert(CatalogClient.TryResolve(http, "a-1.0.0.zip", out Uri package) && package.ToString() == "https://example.com/feed/a-1.0.0.zip", "relative http");
+            Assert(CatalogClient.TryResolve(http, "https://cdn.example.com/a.zip", out package) && package.Host == "cdn.example.com", "absolute wins");
+            foreach (string refused in new[] { "http://cdn.example.com/a.zip", @"C:\a.zip", "file:///C:/a.zip", @"\\server\share\a.zip", "http://localhost/a.zip" })
+            {
+                Assert(!CatalogClient.TryResolve(http, refused, out _), "a published catalog must not name " + refused);
+            }
+            foreach (string source in new[] { "file:///C:/feed/catalog.json", "http://localhost:8080/catalog.json" })
+            {
+                Assert(CatalogClient.TryResolve(new Uri(source), "a.zip", out _), "a development feed names its own files: " + source);
+                Assert(!CatalogClient.TryResolve(new Uri(source), "http://cdn.example.com/a.zip", out _), "but no plain http elsewhere");
+            }
             Uri remote = CatalogClient.ResolveCatalogUri(null, @"C:\App");
             Assert(remote.AbsoluteUri == CatalogClient.DefaultCatalogUrl, "default catalog is the published one: " + remote);
             Uri bundled = CatalogClient.BundledCatalogUri(@"C:\App");
@@ -720,6 +731,9 @@ namespace SwissTechKnife.Tests
 
             public HostPaths Paths { get; }
 
+            /// <summary>What has to be released before the folder can be deleted.</summary>
+            public List<Action> Cleanup { get; } = new List<Action>();
+
             public string Package(string name, ModuleManifest manifest, params (string Path, string Content)[] files)
             {
                 string zip = Path.Combine(_dir, "feed", name + ".zip");
@@ -749,6 +763,7 @@ namespace SwissTechKnife.Tests
 
             public void Dispose()
             {
+                Cleanup.ForEach(release => release());
                 try
                 {
                     Directory.Delete(_dir, recursive: true);

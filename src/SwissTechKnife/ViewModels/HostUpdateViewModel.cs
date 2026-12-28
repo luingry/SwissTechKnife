@@ -227,7 +227,10 @@ namespace SwissTechKnife.ViewModels
             bool exiting = false;
             try
             {
-                Uri installerUri = CatalogClient.ResolvePackageUri(_catalogSource, release.Installer);
+                if (!CatalogClient.TryResolve(_catalogSource, release.Installer, out Uri installerUri))
+                {
+                    throw new HostUpdateException(Strings.Get("AddressNotSecure"));
+                }
                 var progress = new Progress<double>(value => Progress = value);
                 string installer = await _updater.DownloadAsync(release, installerUri, progress, CancellationToken.None);
 

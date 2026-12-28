@@ -4,7 +4,7 @@ Windows host for modular apps: the user picks which modules to install, enable, 
 
 - **Stack:** WPF on .NET Framework 4.8 (ships with Windows: no runtime to bundle). Host binaries ≈ 250 KB, installer ≈ 2.5 MB.
 - **Startup:** first paint before any disk/network work, multicore JIT profile, ngen at install.
-- **Reliability:** SHA-256-verified packages, staged installs, atomic state writes with `.bak` fallback, offline catalog cache, single instance, faulty modules are contained and reported.
+- **Reliability:** SHA-256-verified packages, staged installs, atomic state writes with `.bak` fallback, offline catalog cache, single instance, faulty modules are contained and reported, a failed module update goes back to the version before, and a module that keeps crashing the app at startup is turned off (`StartGuard`, journal in `start-guard.txt`).
 
 ## Layout
 
@@ -22,6 +22,7 @@ Windows host for modular apps: the user picks which modules to install, enable, 
 
 ```powershell
 powershell -File scripts/build.ps1              # feed + build + tests
+node --test scripts/sync-catalog.test.mjs       # catalog sync script
 powershell -File scripts/build.ps1 -Installer   # + artifacts/installer/SwissTechKnife-<ver>-setup.exe (Inno Setup 6)
 powershell -File scripts/render-brand.ps1       # after editing the logo
 ```
@@ -43,6 +44,8 @@ The host UI ships in English (default) and Brazilian Portuguese; users pick the 
 ## Catalog
 
 The app reads the published `catalog/catalog.json` of this repository (raw GitHub URL), cached for offline use. Before anything is cached, the copy bundled next to the exe (`feed/catalog.json`, written by `scripts/pack-modules.ps1`) is the fallback. Override with `"catalog"` in `settings.json` or the `STK_CATALOG` environment variable (path or https URL).
+
+The catalog, packages, installers and icons are only fetched over https. A catalog on this computer (a path, or `http://localhost`) may also name local files and `http://localhost` addresses. Downloads stop at the catalog's `size`, and at 512 MB in any case.
 
 Pushing `catalog/catalog.json` is what announces new modules and updates. How often installs check is the user's choice in Settings (every 2 minutes by default). A running app asks with the catalog's ETag and does nothing when it did not change; GitHub's raw file cache can add up to 5 minutes before a push is visible.
 

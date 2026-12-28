@@ -22,9 +22,11 @@ namespace SwissTechKnife.Modules
         private readonly PackageInstaller _installer;
         private readonly ModuleRuntime _runtime;
         private readonly IconCache _icons;
+        private readonly StartGuard _guard;
 
-        public ModuleManager(HostPaths paths, StateStore state, CatalogClient catalog, PackageInstaller installer, ModuleRuntime runtime)
+        public ModuleManager(HostPaths paths, StateStore state, CatalogClient catalog, PackageInstaller installer, ModuleRuntime runtime, StartGuard guard)
         {
+            _guard = guard;
             _paths = paths;
             _state = state;
             _catalog = catalog;
@@ -46,6 +48,12 @@ namespace SwissTechKnife.Modules
         /// <summary>Raised after an update replaced a loaded module's code (the new version may be active).</summary>
         public event EventHandler<ModuleItem> Reloaded;
 
+        /// <summary>An update did not start and the version before it is back; the argument is the message for the user.</summary>
+        public event Action<string> WentBack;
+
+        /// <summary>The modules were left stopped after repeated crashes, until <see cref="ActivateStartupModules"/>.</summary>
+        public bool IsPaused { get; set; }
+
         public ModuleRuntime Runtime => _runtime;
 
         /// <summary>Assigned to every item; the shell owns enable/disable (navigation, notices).</summary>
@@ -65,6 +73,7 @@ namespace SwissTechKnife.Modules
 
         public void ActivateStartupModules()
         {
+            IsPaused = false;
             foreach (ModuleItem item in Items.Where(i => i.IsEnabled && i.StartsWithHost).ToList())
             {
                 TryActivate(item);
@@ -144,7 +153,7 @@ namespace SwissTechKnife.Modules
             // Then pick up icons that changed in the catalog since they were cached.
             foreach (ModuleItem item in Items.ToList())
             {
-                if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !Uri.TryCreate(catalogUri, item.IconImageUrl, out Uri uri))
+                if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !CatalogClient.TryResolve(catalogUri, item.IconImageUrl, out Uri uri))
                 {
                     continue;
                 }
@@ -158,7 +167,7 @@ namespace SwissTechKnife.Modules
 
         private async Task LoadIconAsync(ModuleItem item, Uri catalogUri)
         {
-            if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !Uri.TryCreate(catalogUri, item.IconImageUrl, out Uri uri))
+            if (string.IsNullOrWhiteSpace(item.IconImageUrl) || !CatalogClient.TryResolve(catalogUri, item.IconImageUrl, out Uri uri))
             {
                 return;
             }
@@ -169,13 +178,16 @@ namespace SwissTechKnife.Modules
             }
         }
 
-        /// <summary>Installs, or updates to the catalog version.</summary>
-        public async Task InstallAsync(ModuleItem item)
+        /// <summary>
+        /// Installs, or updates to the catalog version. The replaced version stays on disk until the new one has started;
+        /// if it does not start, <see cref="WentBack"/> is raised instead. True when the catalog version is in place.
+        /// </summary>
+        public async Task<bool> InstallAsync(ModuleItem item)
         {
             CatalogEntry entry = item.CatalogEntry;
             if (entry == null || !entry.IsAvailable || item.NeedsNewerHost || item.IsBusy || LastCatalog == null)
             {
-                return;
+                return false;
             }
             InstalledModule previous = item.Installed;
             item.Error = null;
@@ -184,11 +196,17 @@ namespace SwissTechKnife.Modules
             item.BusyText = Strings.Get(previous == null ? "Installing" : "Updating");
             try
             {
-                Uri packageUri = CatalogClient.ResolvePackageUri(LastCatalog.Source, entry.Package);
+                if (!CatalogClient.TryResolve(LastCatalog.Source, entry.Package, out Uri packageUri))
+                {
+                    throw new ModuleInstallException(Strings.Get("AddressNotSecure"));
+                }
                 var progress = new Progress<double>(value => item.Progress = value);
                 InstalledModule installed = await _installer.InstallAsync(entry, packageUri, progress, CancellationToken.None);
                 if (previous != null)
                 {
+                    // The version that last started, unless its files are gone (a repair).
+                    InstalledModule working = previous.Previous ?? previous;
+                    installed.Previous = await Task.Run(() => File.Exists(EntryPath(working))) ? working : null;
                     installed.Enabled = previous.Enabled;
                     installed.ShowTrayIcon = previous.ShowTrayIcon;
                 }
@@ -208,9 +226,12 @@ namespace SwissTechKnife.Modules
                     Reloading?.Invoke(this, item);
                     _runtime.Unload(item.Id);
                 }
-                if (previous != null && previous.Folder != installed.Folder)
+                foreach (InstalledModule old in new[] { previous, previous?.Previous })
                 {
-                    _state.DeleteOrQueue(Path.Combine(_paths.ModuleRoot(item.Id), previous.Folder));
+                    if (old != null && old != installed.Previous && old.Folder != installed.Folder)
+                    {
+                        _state.DeleteOrQueue(_runtime.InstallDirectory(old));
+                    }
                 }
                 item.Installed = installed;
                 if (codeLoaded && !reload)
@@ -231,7 +252,12 @@ namespace SwissTechKnife.Modules
                 {
                     Reloaded?.Invoke(this, item);
                 }
-                Log.Info(Source, (previous == null ? "Installed " : "Updated ") + item.Id + " " + installed.Version);
+                bool inPlace = ReferenceEquals(item.Installed, installed);
+                if (inPlace)
+                {
+                    Log.Info(Source, (previous == null ? "Installed " : "Updated ") + item.Id + " " + installed.Version);
+                }
+                return inPlace;
             }
             finally
             {
@@ -244,16 +270,17 @@ namespace SwissTechKnife.Modules
 
         /// <summary>
         /// Reinstalls installed modules whose files are gone (deleted outside SwissTechKnife) from the catalog.
-        /// Returns the modules that were restored.
+        /// Returns the modules that were restored. An update that failed to start on this PC is left to the user.
         /// </summary>
         public async Task<System.Collections.Generic.List<ModuleItem>> RepairMissingAsync()
         {
             var restored = new System.Collections.Generic.List<ModuleItem>();
             var candidates = Items
                 .Where(i => i.IsInstalled && !i.IsBusy && i.CatalogEntry != null && i.CatalogEntry.IsAvailable && !i.CatalogEntry.RequiresNewerHost(App.HostVersionText) && _runtime.LoadedVersion(i.Id) == null)
-                .Select(i => new { Item = i, Entry = Path.Combine(_runtime.InstallDirectory(i.Installed), i.Installed.Manifest.EntryAssembly) })
+                .Where(i => i.Installed.FailedVersion == null || VersionText.IsNewer(i.CatalogEntry.Version, i.Installed.FailedVersion))
+                .Select(i => new { Item = i, Entry = EntryPath(i.Installed) })
                 .ToList();
-            if (candidates.Count == 0 || LastCatalog == null)
+            if (candidates.Count == 0 || LastCatalog == null || IsPaused)
             {
                 return restored;
             }
@@ -263,9 +290,11 @@ namespace SwissTechKnife.Modules
                 Log.Warn(Source, "Files missing for " + item.Id + "; reinstalling");
                 try
                 {
-                    await InstallAsync(item);
-                    item.PageError = null;
-                    restored.Add(item);
+                    if (await InstallAsync(item))
+                    {
+                        item.PageError = null;
+                        restored.Add(item);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -329,33 +358,115 @@ namespace SwissTechKnife.Modules
             RaiseChanged();
         }
 
-        /// <summary>Creates the module instance if needed; failures are recorded on the item, never thrown.</summary>
+        /// <summary>
+        /// Creates the module instance if needed; failures are recorded on the item, never thrown. The first start after an
+        /// update settles it: the replaced version is deleted, or put back and started if the new one fails.
+        /// </summary>
         public bool TryActivate(ModuleItem item)
         {
             if (!item.IsEnabled)
             {
                 return false;
             }
-            try
+            if (_runtime.IsActive(item.Id))
             {
-                _runtime.Activate(item.Installed);
                 item.PageError = null;
                 return true;
+            }
+            try
+            {
+                _guard?.Activating(item.Id);
+                try
+                {
+                    _runtime.Activate(item.Installed);
+                }
+                finally
+                {
+                    _guard?.Activated();
+                }
+                item.PageError = null;
             }
             catch (RestartRequiredException ex)
             {
                 item.RestartRequired = true;
                 item.RestartReason = ex.Message;
                 item.PageError = ex.Message;
+                return false;
             }
             catch (Exception ex)
             {
                 Exception root = ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : ex;
-                Log.Error(Source, "Activation failed for " + item.Id, root);
+                Log.Error(Source, "Activation failed for " + item.Id + " " + item.Installed.Version, root);
+                if (item.Installed.Previous != null)
+                {
+                    return GoBack(item);
+                }
                 item.PageError = Strings.Format("ModuleStartFailed", root.Message);
+                return false;
             }
-            return false;
+            ConfirmUpdate(item);
+            return true;
         }
+
+        /// <summary>
+        /// Puts the version before a failed update back and starts it. Code that was loaded from files cannot be replaced
+        /// in this process (see <see cref="ModuleRuntime.Unload"/>), so then it comes back with the next start.
+        /// </summary>
+        private bool GoBack(ModuleItem item)
+        {
+            InstalledModule failed = item.Installed;
+            bool now = _runtime.Unload(item.Id) && !failed.Manifest.LoadsFromFile;
+            InstalledModule previous = failed.Previous;
+            TrySaveState(() => _state.UndoUpdate(item.Id));
+            item.Installed = _state.Find(item.Id);
+            DeleteInBackground(failed);
+            Log.Warn(Source, $"{item.Id}: {failed.Version} did not start; back to {previous.Version}");
+
+            string message = Strings.Format(now ? "ModuleWentBack" : "ModuleWentBackRestart", item.Name, failed.Version, previous.Version);
+            item.Error = message;
+            item.RestartRequired = !now;
+            item.RestartReason = now ? null : message;
+            item.PageError = now ? null : message;
+            bool active = now && TryActivate(item);
+            WentBack?.Invoke(message);
+            RaiseChanged();
+            return active;
+        }
+
+        private void ConfirmUpdate(ModuleItem item)
+        {
+            if (item.Installed.Previous == null)
+            {
+                return;
+            }
+            InstalledModule replaced = item.Installed.Previous;
+            if (TrySaveState(() => _state.ConfirmUpdate(item.Id)))
+            {
+                DeleteInBackground(replaced);
+            }
+        }
+
+        /// <summary>A state that can't be saved (the store logs why) must not stop a module; the change stays in memory.</summary>
+        private static bool TrySaveState(Action change)
+        {
+            try
+            {
+                change();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private void DeleteInBackground(InstalledModule version)
+        {
+            string directory = _runtime.InstallDirectory(version);
+            _ = Task.Run(() => _state.DeleteOrQueue(directory));
+        }
+
+        private string EntryPath(InstalledModule version) => Path.Combine(_runtime.InstallDirectory(version), version.Manifest.EntryAssembly);
 
         private ModuleItem GetOrAdd(string id)
         {

@@ -4,12 +4,19 @@
 // module this script finds the newest such asset in its source repository (the GitHub `homepage`, or this
 // repository for modules without one), and when it is newer than the catalog version it downloads it, checks
 // that its module.json carries the same id and version, and writes version, package, sha256, size and the
-// release notes into the catalog. A re-uploaded asset under the same URL only refreshes sha256 and size.
+// release notes into the catalog.
+//
+// What is published stays as it is: an asset that changed under its version and URL, and a newest release older than
+// the catalog version, are refused and reported as errors (publish a new version instead). The other modules still
+// sync; the run fails when there is nothing to commit, so the workflow stays red until the release is fixed.
 //
 // Release notes come from the `releaseNotes` entry for that version in the package's module.json
 // ([{ "version", "notes": [English sentences] }]), falling back to the bullet lines of the GitHub release body.
 //
-//   node scripts/sync-catalog.mjs [--dry-run]       GITHUB_TOKEN or GH_TOKEN raises the API rate limit
+//   node scripts/sync-catalog.mjs [--dry-run] [--allow-downgrade=<id>[,<id>]]
+//
+// --allow-downgrade takes the newest release of those modules even when it is older than the catalog version.
+// GITHUB_TOKEN or GH_TOKEN raises the API rate limit. Tests: node --test scripts/sync-catalog.test.mjs
 //
 // Prints one "<id> <old> -> <new>" line per change; the workflow uses them as the commit message.
 
@@ -24,6 +31,9 @@ const catalogPath = join(root, 'catalog', 'catalog.json');
 const ownRepo = process.env.GITHUB_REPOSITORY || 'luingry/SwissTechKnife';
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 const dryRun = process.argv.includes('--dry-run');
+const downgrades = process.argv
+  .filter((argument) => argument.startsWith('--allow-downgrade='))
+  .flatMap((argument) => argument.slice('--allow-downgrade='.length).split(','));
 
 const headers = { 'User-Agent': 'stk-catalog-sync', Accept: 'application/vnd.github+json' };
 if (token) headers.Authorization = `Bearer ${token}`;
@@ -109,16 +119,28 @@ async function newestRelease(entry, repo) {
   return best;
 }
 
+// A release that would change something already published.
+class Refused extends Error {}
+
 async function sync(entry) {
   const repo = sourceRepo(entry);
   const found = await newestRelease(entry, repo);
   if (!found) return null;
   const { version, asset, release } = found;
   const url = asset.browser_download_url;
-  const newer = !entry.version || compareVersions(version, entry.version) > 0;
-  const sameUrl = entry.package === url;
+  const order = entry.version ? compareVersions(version, entry.version) : 1;
   const digest = /^sha256:([0-9a-f]{64})$/.exec(asset.digest || '')?.[1];
-  if (!newer && !(sameUrl && digest && digest !== entry.sha256)) return null;
+  if (order === 0) {
+    // Without a digest (assets from before GitHub had them) the size is what can be compared without a download.
+    const changed = digest ? digest !== (entry.sha256 || '').trim().toLowerCase() : Boolean(entry.size) && asset.size !== entry.size;
+    if (entry.package === url && changed) {
+      throw new Refused(`${asset.name} is not the file published as ${version} any more; the catalog keeps the published one`);
+    }
+    return null;
+  }
+  if (order < 0 && !downgrades.includes(entry.id)) {
+    throw new Refused(`the newest release is ${version}, older than the published ${entry.version} (--allow-downgrade=${entry.id} accepts it)`);
+  }
 
   const zip = await download(url);
   const sha256 = createHash('sha256').update(zip).digest('hex');
@@ -129,25 +151,22 @@ async function sync(entry) {
   if (manifest.id !== entry.id || manifest.version !== version) {
     throw new Error(`${entry.id}: ${asset.name} contains module.json for ${manifest.id} ${manifest.version}`);
   }
-  if (!newer && sha256 === entry.sha256) return null;
 
   const previous = entry.version;
   entry.version = version;
   entry.package = url;
   entry.sha256 = sha256;
   entry.size = zip.length;
-  if (newer) {
-    const own = (Array.isArray(manifest.releaseNotes) ? manifest.releaseNotes : [])
-      .find((note) => note && note.version === version && Array.isArray(note.notes) && note.notes.length);
-    const notes = own ? own.notes.map(String) : notesFromBody(release.body);
-    const date = new Date(release.published_at || release.created_at || Date.now())
-      .toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    entry.releaseNotes = [
-      { version, date, notes: notes.length ? notes : [`Version ${version}.`] },
-      ...(entry.releaseNotes || []).filter((note) => note.version !== version),
-    ];
-  }
-  return newer ? `${entry.id} ${previous || 'new'} -> ${version}` : `${entry.id} ${version} (package re-uploaded)`;
+  const own = (Array.isArray(manifest.releaseNotes) ? manifest.releaseNotes : [])
+    .find((note) => note && note.version === version && Array.isArray(note.notes) && note.notes.length);
+  const notes = own ? own.notes.map(String) : notesFromBody(release.body);
+  const date = new Date(release.published_at || release.created_at || Date.now())
+    .toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  entry.releaseNotes = [
+    { version, date, notes: notes.length ? notes : [`Version ${version}.`] },
+    ...(entry.releaseNotes || []).filter((note) => note.version !== version),
+  ];
+  return `${entry.id} ${previous || 'new'} -> ${version}`;
 }
 
 const text = readFileSync(catalogPath, 'utf8');
@@ -161,7 +180,7 @@ for (const entry of catalog.modules) {
   } catch (error) {
     // One broken module repository never blocks the others.
     failed = true;
-    console.error(`::warning::${entry.id}: ${error.message}`);
+    console.error(`::${error instanceof Refused ? 'error' : 'warning'}::${entry.id}: ${error.message}`);
   }
 }
 

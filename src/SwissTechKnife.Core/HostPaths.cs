@@ -18,6 +18,7 @@ namespace SwissTechKnife.Core
             StateFile = Path.Combine(root, "state.json");
             SettingsFile = Path.Combine(root, "settings.json");
             CatalogCacheFile = Path.Combine(Cache, "catalog.json");
+            StartGuardFile = Path.Combine(root, "start-guard.txt");
         }
 
         /// <summary>%LOCALAPPDATA%\SwissTechKnife, or STK_HOME (isolated profile for development and tests).</summary>
@@ -36,10 +37,53 @@ namespace SwissTechKnife.Core
         public string StateFile { get; }
         public string SettingsFile { get; }
         public string CatalogCacheFile { get; }
+        public string StartGuardFile { get; }
 
         public string ModuleRoot(string id) => Path.Combine(Modules, ModuleId.Validate(id));
 
         public string ModuleData(string id) => Path.Combine(Data, ModuleId.Validate(id));
+
+        /// <summary>
+        /// True for a folder below modules/ that is reached without going through a link. Paths read from state.json
+        /// must pass before anything is loaded from them or deleted.
+        /// </summary>
+        public bool IsModuleFolder(string directory)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathRooted(directory))
+                {
+                    return false;
+                }
+                string root = Path.GetFullPath(Modules).TrimEnd('\\') + "\\";
+                string full = Path.GetFullPath(directory).TrimEnd('\\');
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                string current = root;
+                foreach (string segment in full.Substring(root.Length).Split('\\'))
+                {
+                    current = Path.Combine(current, segment);
+                    if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>A plain file or folder name: no path, no "..", nothing Windows would turn into another name.</summary>
+        public static bool IsPlainName(string name) =>
+            !string.IsNullOrWhiteSpace(name)
+            && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !name.EndsWith(".", StringComparison.Ordinal)
+            && !name.EndsWith(" ", StringComparison.Ordinal);
 
         public void EnsureCreated()
         {

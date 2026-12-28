@@ -54,7 +54,7 @@ namespace SwissTechKnife.Core
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                ModuleManifest manifest = await Task.Run(() => ExtractAndValidate(download, staging, entry.Id), cancellationToken).ConfigureAwait(false);
+                ModuleManifest manifest = await Task.Run(() => ExtractAndValidate(download, staging, entry), cancellationToken).ConfigureAwait(false);
 
                 string folder = VersionText.ParseOrZero(manifest.Version).ToString();
                 string target = Path.Combine(moduleRoot, folder);
@@ -94,6 +94,10 @@ namespace SwissTechKnife.Core
             {
                 throw new ModuleInstallException(Strings.Get("DownloadIncomplete"), ex);
             }
+            catch (DownloadTooLargeException ex)
+            {
+                throw new ModuleInstallException(Strings.Get("DownloadTooLarge"), ex);
+            }
             catch (InvalidDataException ex)
             {
                 throw new ModuleInstallException(Strings.Get("PackageCorrupt"), ex);
@@ -110,7 +114,7 @@ namespace SwissTechKnife.Core
             }
         }
 
-        private ModuleManifest ExtractAndValidate(string zipPath, string staging, string expectedId)
+        private ModuleManifest ExtractAndValidate(string zipPath, string staging, CatalogEntry entry)
         {
             Directory.CreateDirectory(staging);
             string stagingRoot = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
@@ -145,7 +149,12 @@ namespace SwissTechKnife.Core
                 throw new ModuleInstallException(Strings.Get("PackageNoManifest"));
             }
             ModuleManifest manifest = Json.ReadFile<ModuleManifest>(manifestPath);
-            Validate(manifest, expectedId, staging);
+            Validate(manifest, entry.Id, staging);
+            if (!VersionText.TryParse(entry.Version, out Version announced) || VersionText.ParseOrZero(manifest.Version) != announced)
+            {
+                Log.Warn(Source, $"{entry.Id}: the catalog announces version {entry.Version}, the package is {manifest.Version}");
+                throw new ModuleInstallException(Strings.Get("PackageWrongVersion"));
+            }
             return manifest;
         }
 

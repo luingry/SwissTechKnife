@@ -7,6 +7,15 @@
     "size": 7008996,
     "releaseNotes": [
       {
+        "version": "0.8.2",
+        "date": "2026-12-28",
+        "notes": [
+          "If a module update can't start, SwissTechKnife goes back to the version that worked and tells you.",
+          "A module that keeps closing SwissTechKnife right after it starts is turned off, with a notice and its settings kept.",
+          "Downloads and updates are checked more strictly before they are installed."
+        ]
+      },
+      {
         "version": "0.8.1",
         "date": "2026-12-26",
         "notes": [

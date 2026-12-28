@@ -76,6 +76,8 @@ If the module has a dedicated window of its own (besides its page in the host), 
 | `window` | `true` when the entry type implements `IModuleWindow` (double-clicking the tray icon opens the module's own window). |
 | `loadMode` | `memory` (default): assemblies are read into memory, files are never locked, uninstall/update apply at once. An update of a loaded module stops and disposes the old instance, loads the new version side by side (the old code stays mapped, unused, until exit) and recreates the instance and its open page without restarting the host. `file`: `Assembly.LoadFrom`, for code that needs `Assembly.Location` or native side-by-side DLLs (WebView2). File changes then apply after a restart. |
 
+The replaced version stays on disk until the new one has started once. If `Initialize` or `Start` of the new version throws, the host puts the previous version back on the same `DataDirectory` (at once, or after a restart when the new version is `file`), tells the user, and does not install that version again by itself; the user still can. So the previous version must be able to read what a newer one wrote before failing.
+
 ## 4. Package and catalog
 
 Zip the build output (no `SwissTechKnife.Sdk.dll`), `module.json` at the root. Publish it (e.g. GitHub release asset) and add/update the entry in the host's `catalog/catalog.json`:
@@ -93,7 +95,7 @@ Zip the build output (no `SwissTechKnife.Sdk.dll`), `module.json` at the root. P
 
 ### Automatic catalog updates
 
-After the first entry is in the catalog, new versions reach every install on their own: the module repository only publishes a GitHub release with a `<id>-<x.y.z>.zip` asset (any tag name; the module repositories do it from CI when the version changes on `main`). The **Sync catalog** workflow (`.github/workflows/sync-catalog.yml`, every 15 minutes or on demand) runs `scripts/sync-catalog.mjs`, which reads the releases of each module's GitHub `homepage` (this repository for a module without one), and for a newer version checks the package's `module.json` (same id and version) and commits `version`, `package`, `sha256`, `size` and a release-notes entry to `main`. The repository must be public so installs can download the package.
+After the first entry is in the catalog, new versions reach every install on their own: the module repository only publishes a GitHub release with a `<id>-<x.y.z>.zip` asset (any tag name; the module repositories do it from CI when the version changes on `main`). The **Sync catalog** workflow (`.github/workflows/sync-catalog.yml`, every 15 minutes or on demand) runs `scripts/sync-catalog.mjs`, which reads the releases of each module's GitHub `homepage` (this repository for a module without one), and for a newer version checks the package's `module.json` (same id and version) and commits `version`, `package`, `sha256`, `size` and a release-notes entry to `main`. What is published stays: a file that changed under its version and URL, or a newest release older than the catalog version, is refused with an error (publish a new version; `--allow-downgrade=<id>` accepts an older one on purpose). The repository must be public so installs can download the package.
 
 Release notes for the catalog come from an optional `releaseNotes` list in the package's `module.json`, same shape as the catalog's without the date (`[{ "version": "1.2.0", "notes": ["…"] }]`, English, one sentence per change; the host ignores the field). Only the entry for the released version is used; without one, the bullet lines of the GitHub release body are.
 
@@ -127,6 +129,7 @@ Only the **3 most recent releases** stay available on GitHub, in this repository
 
 - Use only design-system keys (`docs/DESIGN_SYSTEM.md`); no native-looking controls, no hard-coded colors.
 - The module shares the host process: never block the UI thread, never call `Environment.Exit`, catch your own background exceptions, release hooks/handles in `Stop`/`Dispose`. `Dispose` must leave nothing running (timers, threads, windows, static event handlers, child processes): an update disposes the instance and starts the new version in the same process.
+- An exception that escapes on a background thread, or a native crash, ends the host. After three of those within a minute of starting, the next start turns off the module they point to (its settings are kept) and tells the user.
 - Do not bundle another copy of the SDK or of WPF/.NET assemblies.
 - The finalizer thread is shared too: if it hangs, no module's bitmaps, handles or threads are released any more. Do not save through a third-party WIC encoder (`BitmapEncoder.Create` with a container such as HEIF) in the host process without testing that `GC.Collect` + `GC.WaitForPendingFinalizers` still returns afterwards; the Store's HEIF encoder hangs it (`ERRORS.md`, 2026-12-28).
 - Single-instance, tray icon, auto-start and updates belong to the host: remove them from the app when converting it. While any `IBackgroundModule` is active, closing the host window keeps the process in the notification area (a one-time hint explains why), so hooks and shortcuts keep working.
