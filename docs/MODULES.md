@@ -167,7 +167,9 @@ Every module repository uses the same README, written for the person who will us
 9. **For developers**: the few commands to build and links to `docs/` and `ERRORS.md`. Anything longer goes to `docs/DEVELOPMENT.md`.
 10. **License**.
 
-Use the names shown in the interface, in bold. When a change makes the README or its screenshot wrong, update them in the same change.
+`README.md` is in English. When there is a Portuguese version, it is `README.pt-BR.md`, each links to the other in the navigation line, and both change together.
+
+Use the names shown in the interface, in bold; when the interface is only in Portuguese, keep its names and explain them where they are not obvious. When a change makes the README or its screenshot wrong, update them in the same change.
 
 ## Conversion notes
 
