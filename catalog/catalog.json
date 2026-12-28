@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.8.1",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.1/SwissTechKnife-0.8.1-setup.exe",
-    "sha256": "39ea644d8b02c2cc94c1eb1a4098e9e992e794adf646c5e82370cafde0c0e7a5",
-    "size": 7008996,
+    "version": "0.8.2",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.2/SwissTechKnife-0.8.2-setup.exe",
+    "sha256": "4e84dc315d4548ffeb1093284ffbf9593ab1bc17edea48340620efd2f66edb51",
+    "size": 3193137,
     "releaseNotes": [
       {
         "version": "0.8.2",
