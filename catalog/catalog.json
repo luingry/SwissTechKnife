@@ -784,11 +784,19 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.8.0",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.0/frameboise-0.8.0.zip",
-      "sha256": "666c5c1f2e5a92ea29a036f45a94923cfbd2e65022940ad43ed7f91c5f874db7",
-      "size": 626942,
+      "version": "0.8.1",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.1/frameboise-0.8.1.zip",
+      "sha256": "29274d0818d4d6d0433d247560b02040252f09238704d6ef0a472500e82db949",
+      "size": 637249,
       "releaseNotes": [
+        {
+          "version": "0.8.1",
+          "date": "2026-12-28",
+          "notes": [
+            "Editor: an annotation along the border of the screenshot, or a marker in its corner, no longer enlarges the image with a blurred border. Only what is placed clearly outside does.",
+            "An activity log, in the settings under Troubleshooting, says how each recording went and why one failed. It stays on the PC, with no images, sound or text from the screen."
+          ]
+        },
         {
           "version": "0.8.0",
           "date": "2026-12-28",
