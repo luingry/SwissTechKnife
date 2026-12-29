@@ -327,16 +327,24 @@
       "name": "AQ Tracker",
       "tagline": "Codex and Claude quotas always in sight, in a floating widget.",
       "description": "Tracks the 5-hour and weekly quotas of Codex and Claude, with reset countdowns, an exhaustion forecast and estimated usage cost from local history. The floating widget shows up by itself when agents are working or completions are unread.\n\nAQ Tracker runs in its own process, started and supervised by SwissTechKnife. On first run it brings over the preferences and quota history of an installed Agent Quota Tracker and shares its Claude sign-in; the two never run at the same time.",
-      "version": "0.32.3",
+      "version": "0.32.4",
       "icon": "M12,3 A9,9 0 1 1 11.99,3 Z M12,8 A4,4 0 1 1 11.99,8 Z M12,12 L18.5,5.5",
       "accent": "#63C28F",
       "iconImage": "icons/aq-tracker.png",
       "iconBackground": "#F7F2EA",
       "homepage": "https://github.com/luingry/aq-tracker",
-      "package": "https://github.com/luingry/aq-tracker/releases/download/v0.32.3/aq-tracker-0.32.3.zip",
-      "sha256": "62646b601bdf8daa2c7b2ec17918b0b12cae2b91cbabe48a678b5b7c5984c68a",
-      "size": 4028040,
+      "package": "https://github.com/luingry/aq-tracker/releases/download/v0.32.4/aq-tracker-0.32.4.zip",
+      "sha256": "2aa2e39462dc9075154cf2ad10891782c83fe83d2e3cb6c9d5a1d8a0016c7062",
+      "size": 4028411,
       "releaseNotes": [
+        {
+          "version": "0.32.4",
+          "date": "2026-12-29",
+          "notes": [
+            "The Codex gauge no longer stays on screen showing \"--\" while Codex is not in use: unread work alone shows it only when there is a quota to display.",
+            "A Codex turn rejected because the sign-in expired is no longer listed as completed work."
+          ]
+        },
         {
           "version": "0.32.3",
           "date": "2026-12-28",
