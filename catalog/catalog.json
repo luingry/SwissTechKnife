@@ -999,6 +999,18 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pomegrid",
+      "name": "Pomegrid",
+      "tagline": "The size of every folder, in File Explorer and on a map.",
+      "description": "The Size column of File Explorer shows folders too, always up to date and with no waiting. Open the window to see where the space went: a map of blocks inside blocks, each as large as what it takes, colored by kind of file. Search any name on every disk as you type.\n\nA small Windows service does the work with a few MB of memory; the map and the search exist only while the window is open. If you turn it on, an AI agent can use the same sizes to look for space to free, read-only.",
+      "icon": "M9,5.71 L9.5,2.7 Q10.9,4.1 12,3 Q13.1,4.1 14.5,2.7 L15,5.71 A8.1,8.1 0 1 1 9,5.71 Z M12,8.6 V18 M7.3,13.3 H16.7",
+      "accent": "#CC2B55",
+      "iconImage": "icons/pomegrid.png",
+      "iconBackground": "#2B2825",
+      "minHostVersion": "0.7.1",
+      "homepage": "https://github.com/luingry/Pomegrid"
     }
   ]
 }

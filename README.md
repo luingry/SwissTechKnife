@@ -48,6 +48,7 @@ SwissTechKnife is a lightweight app that brings many tools together as **modules
 | **[Frameboise](https://github.com/luingry/Frameboise)** | Screenshots with a real annotation editor, scrolling ones included, plus video and GIF recording. |
 | **[Clicket](https://github.com/luingry/Clicket)** | Record the keyboard and mouse once and replay it with one key, exactly as you did it. |
 | **[Kiwindow](https://github.com/luingry/Kiwindow)** | Save where every window sits across your monitors and put them all back with one click, reopening what is closed. |
+| **[Pomegrid](https://github.com/luingry/Pomegrid)** | The size of every folder in File Explorer, a map of what takes the space, and search on every disk. |
 | **[Winput LAN](https://github.com/luingry/WinputLan)** | One mouse and keyboard for several PCs on your local network. |
 | **[Cachalot](https://github.com/luingry/Cachalot)** | Paste a link, get the file: videos, music, photos, galleries and torrents from more than 1,800 sites. |
 | **[AQ Tracker](https://github.com/luingry/aq-tracker)** | Codex and Claude quotas always in sight, in a floating widget. |
