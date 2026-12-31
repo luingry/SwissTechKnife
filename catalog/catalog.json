@@ -1010,7 +1010,23 @@
       "iconImage": "icons/pomegrid.png",
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
-      "homepage": "https://github.com/luingry/Pomegrid"
+      "homepage": "https://github.com/luingry/Pomegrid",
+      "version": "0.1.0",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.1.0/pomegrid-0.1.0.zip",
+      "sha256": "31708def4eeb921e5b06d8d974d47d2b0eccb5dff947f40c6b786ac62000797d",
+      "size": 702985,
+      "releaseNotes": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-31",
+          "notes": [
+            "The size of every folder in the Size column of File Explorer, always up to date.",
+            "A map of nested blocks shows what takes space on each disk, colored by kind of file.",
+            "Search by name on every disk, ready the moment the window opens and gone when it closes.",
+            "Optional access for AI agents (MCP): they can look for what takes space, read-only and off by default."
+          ]
+        }
+      ]
     }
   ]
 }
