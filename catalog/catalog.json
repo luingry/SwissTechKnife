@@ -1,11 +1,21 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.8.6",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.6/SwissTechKnife-0.8.6-setup.exe",
-    "sha256": "9470337166d794a71467f37b528f7e422955587ce18cf3778618c8a724a9ad21",
-    "size": 6937422,
+    "version": "0.9.0",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.9.0/SwissTechKnife-0.9.0-setup.exe",
+    "sha256": "61b75694fc9accc677886773fcd53e7596fcec57e174b3d5ea926be725eb7ecf",
+    "size": 6947483,
     "releaseNotes": [
+      {
+        "version": "0.9.0",
+        "date": "2027-01-01",
+        "notes": [
+          "New setting: install updates automatically, for SwissTechKnife and for each module.",
+          "A green dot marks what was updated on its own. Open the module, or click the version, to see everything that changed.",
+          "When a new SwissTechKnife is available, its button takes the place of the check button in the title bar.",
+          "SwissTechKnife no longer forgets where its window was after closing while hidden."
+        ]
+      },
       {
         "version": "0.8.6",
         "date": "2027-01-01",
