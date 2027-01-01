@@ -3,7 +3,7 @@
       1. builds two per-user test installers (/DTestInstall) for an "old" and a "new" version,
       2. installs the old one into %LOCALAPPDATA%\SwissTechKnife-Test,
       3. writes artifacts/test-feed/catalog.json with a "host" entry for the new one (scripts/publish-host.ps1),
-      4. starts the old app on an isolated profile (STK_HOME) and clicks Settings > Update > Update
+      4. starts the old app on an isolated profile (STK_HOME) and clicks the title bar badge > Update
          through UI Automation,
       5. waits for the installer to replace the app and relaunch it, then checks the version, the outcome record
          and the update log.
@@ -106,11 +106,9 @@ try {
     $old = Start-Process $exe -PassThru
 
     # By AutomationId: the label follows the UI language.
-    $nav = Wait-Until { Find-Control $old.Id 'SettingsNavButton' $null } 30 'the Settings button'
-    Invoke-Control $nav
-    $notice = Wait-Until { Find-Control $old.Id 'HostUpdateButton' $null } 30 'the update notice'
-    Write-Host 'Update notice shown.'
-    Invoke-Control $notice
+    $badge = Wait-Until { Find-Control $old.Id 'HostUpdateBadge' $null } 30 'the update badge'
+    Write-Host 'Update badge shown.'
+    Invoke-Control $badge
     $confirm = Wait-Until { Find-Control $old.Id 'ConfirmButton' $null } 10 'the confirmation popup'
     Write-Host 'Confirmation popup shown.'
     Invoke-Control $confirm

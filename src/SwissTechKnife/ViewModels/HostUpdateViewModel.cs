@@ -61,6 +61,14 @@ namespace SwissTechKnife.ViewModels
 
         public string LatestVersionText => IsAvailable ? "v" + VersionText.ParseOrZero(_release.Version) : null;
 
+        /// <summary>Language changed: every computed text is read again.</summary>
+        public void RefreshText() => OnAllPropertiesChanged();
+
+        /// <summary>The title bar badge: an update is offered and not being installed yet.</summary>
+        public bool ShowBadge => IsAvailable && !_isBusy;
+
+        public string BadgeText => IsAvailable ? Strings.Format("VersionAvailable", VersionText.ParseOrZero(_release.Version)) : null;
+
         public string SizeText => IsAvailable && _release.Size > 0 ? ModuleItem.FormatSize(_release.Size) : null;
 
         public IReadOnlyList<ReleaseNoteView> Notes => _isCurrentNotes
@@ -114,6 +122,7 @@ namespace SwissTechKnife.ViewModels
             {
                 if (Set(ref _isBusy, value))
                 {
+                    OnPropertyChanged(nameof(ShowBadge));
                     OnPropertyChanged(nameof(IsProgressIndeterminate));
                     CommandManager.InvalidateRequerySuggested();
                 }

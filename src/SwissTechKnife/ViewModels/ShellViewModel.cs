@@ -1199,6 +1199,7 @@ namespace SwissTechKnife.ViewModels
         /// <summary>Re-reads every text the view models build in code; XAML text follows on its own.</summary>
         private void OnLanguageChanged()
         {
+            Settings.HostUpdate.RefreshText();
             OnPropertyChanged(nameof(CatalogMessage));
             RaiseStartNotice();
             RefreshEmptyState();
