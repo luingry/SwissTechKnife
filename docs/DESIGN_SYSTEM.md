@@ -65,6 +65,7 @@ Attached properties (`xmlns:ui="clr-namespace:SwissTechKnife.Sdk;assembly=SwissT
 
 - Page padding 36 (store) / 28 (module pages); card padding 18–24; gaps 14–16.
 - Module pages fill the content surface below the host header (icon, name, version, Detalhes).
+- Store cards behave the same for every module, present and future; a module has nothing to declare. Clicking an **enabled** module's card opens the module, exactly as the sidebar does (`OpenCardCommand`); any other card opens the details dialog. An **available** module's card shows **Install** on hover or keyboard focus. An enabled module's details stay one click away, in its page header. Never special-case a module here.
 - Empty, loading (skeleton), error and offline states are required for every list.
 
 ## Brand

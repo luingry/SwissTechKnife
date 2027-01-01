@@ -61,7 +61,7 @@ New modules show up in the list automatically as soon as they're published.
 
 1. Download and run the installer, `SwissTechKnife-<version>-setup.exe`.
 2. Open SwissTechKnife and go to **Modules**.
-3. Click the module you want, then **Install**.
+3. Point at the module you want and click **Install**, or click its card to read about it first. Once it is enabled, clicking the card opens it.
 4. It appears in the sidebar under **Your modules**. Click it to open.
 
 Use the switch on a module's card to **enable or disable** it without uninstalling. If a module has options, they're in the **Settings** tab of its window, and the **Release notes** tab shows what changed in each version.

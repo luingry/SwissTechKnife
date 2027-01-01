@@ -8,7 +8,7 @@
     <UserControl.Resources>
         <DataTemplate x:Key="ModuleCardTemplate" DataType="{x:Type vm:ModuleItem}">
             <Button x:Name="Card" Style="{StaticResource ModuleCard}" Opacity="0"
-                    Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    Command="{Binding DataContext.OpenCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -40,6 +40,19 @@
                               Foreground="{StaticResource Brush.Text.Secondary}" FontSize="{StaticResource FontSize.Caption}"
                               AutomationProperties.Name="{Binding Name, StringFormat=Ativar {0}}"
                               Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- Install (available modules): in the switch's place, which stays reserved so the card does not change size.
+                         Fades in on hover or keyboard focus. The outer layer hides it while the module installs. -->
+                    <Grid x:Name="InstallLayer" Grid.Row="3" HorizontalAlignment="Right" Margin="0,12,0,0"
+                          Visibility="{Binding CanInstall, Converter={StaticResource BoolToVisibility}}">
+                        <Button x:Name="InstallButton" Style="{StaticResource Button.Primary}" ui:Ui.Icon="&#xE896;" Content="{infra:Loc Install}"
+                                MinHeight="{StaticResource Size.Control.Sm}" Padding="12,0" Opacity="0" IsHitTestVisible="False"
+                                Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                AutomationProperties.HelpText="{Binding Name}">
+                            <Button.RenderTransform>
+                                <TranslateTransform x:Name="InstallMove" Y="4" />
+                            </Button.RenderTransform>
+                        </Button>
+                    </Grid>
                 </Grid>
                 <Button.RenderTransform>
                     <TranslateTransform x:Name="Enter" Y="8" />
@@ -54,7 +67,49 @@
                         </Storyboard>
                     </BeginStoryboard>
                 </EventTrigger>
-
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition SourceName="Card" Property="IsMouseOver" Value="False" />
+                        <Condition SourceName="InstallButton" Property="IsKeyboardFocused" Value="False" />
+                    </MultiTrigger.Conditions>
+                    <MultiTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="InstallButton" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                <DoubleAnimation Storyboard.TargetName="InstallMove" Storyboard.TargetProperty="Y" To="4" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiTrigger.EnterActions>
+                    <MultiTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="InstallButton" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Fast}" EasingFunction="{StaticResource Ease.Out}" />
+                                <DoubleAnimation Storyboard.TargetName="InstallMove" Storyboard.TargetProperty="Y" To="0" Duration="{StaticResource Motion.Fast}" EasingFunction="{StaticResource Ease.Out}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiTrigger.ExitActions>
+                </MultiTrigger>
+                <!-- Clickable only once shown: a tap on the empty corner opens the card. -->
+                <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="InstallButton" Property="IsHitTestVisible" Value="True" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                    <Setter TargetName="InstallLayer" Property="IsHitTestVisible" Value="False" />
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="InstallLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="InstallLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Fast}" EasingFunction="{StaticResource Ease.Out}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
