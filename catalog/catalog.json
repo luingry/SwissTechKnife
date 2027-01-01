@@ -1011,11 +1011,19 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.2.2",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.2/pomegrid-0.2.2.zip",
-      "sha256": "8c016980759e62677c4a7ea5ef41368e3e04a23068d2450976899f12242c35fa",
-      "size": 758165,
+      "version": "0.2.3",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.3/pomegrid-0.2.3.zip",
+      "sha256": "9eaf76ba02074d95b56217c3a6c0fa17d95132a87a2c545511327881105be739",
+      "size": 768505,
       "releaseNotes": [
+        {
+          "version": "0.2.3",
+          "date": "2027-01-01",
+          "notes": [
+            "The window takes about half the memory or less while nothing moves, and lets go of a disk when you change to another.",
+            "The zoom is as smooth as before."
+          ]
+        },
         {
           "version": "0.2.2",
           "date": "2027-01-01",
