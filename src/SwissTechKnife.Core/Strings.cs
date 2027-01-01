@@ -99,7 +99,7 @@ namespace SwissTechKnife.Core
             ["StartModules"] = "Start modules",
 
             // Update checks
-            ["HostUpdateToast"] = "SwissTechKnife update available: {0}. See Settings.",
+            ["HostUpdateToast"] = "SwissTechKnife update available: {0}. Click the badge in the title bar.",
             ["ModuleUpdatesOne"] = "1 module update available.",
             ["ModuleUpdatesMany"] = "{0} module updates available.",
             ["NewModulesOne"] = "New module available: {0}.",
@@ -274,7 +274,7 @@ namespace SwissTechKnife.Core
             ["ModulesNotStarted"] = "O SwissTechKnife fechou inesperadamente {0} vezes logo depois de iniciar, por isso seus módulos não foram iniciados desta vez.",
             ["StartModules"] = "Iniciar módulos",
 
-            ["HostUpdateToast"] = "Atualização do SwissTechKnife disponível: {0}. Veja em Configurações.",
+            ["HostUpdateToast"] = "Atualização do SwissTechKnife disponível: {0}. Clique no aviso na barra de título.",
             ["ModuleUpdatesOne"] = "1 atualização de módulo disponível.",
             ["ModuleUpdatesMany"] = "{0} atualizações de módulos disponíveis.",
             ["NewModulesOne"] = "Novo módulo disponível: {0}.",

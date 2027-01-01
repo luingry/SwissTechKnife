@@ -71,7 +71,7 @@ The catalog's `"host"` entry advertises the latest SwissTechKnife:
 }
 ```
 
-When a check finds a newer version, Settings shows a notice and a toast; *Update* shows the notes, downloads the installer to `%LOCALAPPDATA%\SwissTechKnife\downloads`, verifies SHA-256 (again right before running it) and starts it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /STKUPDATE …`. The installer (`[Code]` in `installer/SwissTechKnife.iss`) writes a signal file once it runs elevated, the app then exits, the installer waits for the app's mutex, installs, and relaunches the app (success or failure). The next start reads `downloads/host-update.json` and reports the outcome; on failure the installer log path is shown.
+When a check finds a newer version, a toast and a badge in the title bar say so, and Settings shows a notice. Clicking the badge, or *Update* in Settings, shows the notes, downloads the installer to `%LOCALAPPDATA%\SwissTechKnife\downloads`, verifies SHA-256 (again right before running it) and starts it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /STKUPDATE …`. The installer (`[Code]` in `installer/SwissTechKnife.iss`) writes a signal file once it runs elevated, the app then exits, the installer waits for the app's mutex, installs, and relaunches the app (success or failure). The next start reads `downloads/host-update.json` and reports the outcome; on failure the installer log path is shown.
 
 ## Releasing
 
