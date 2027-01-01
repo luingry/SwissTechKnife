@@ -908,11 +908,20 @@
       "settings": true,
       "homepage": "https://github.com/luingry/Frameboise",
       "minHostVersion": "0.7.1",
-      "version": "0.8.3",
-      "package": "https://github.com/luingry/Frameboise/releases/download/v0.8.3/frameboise-0.8.3.zip",
-      "sha256": "c3dfab03df1d281cabe6137955de54e39f725c22e42a2996b2ceaa87279d6aff",
-      "size": 642373,
+      "version": "0.9.0",
+      "package": "https://github.com/luingry/Frameboise/releases/download/v0.9.0/frameboise-0.9.0.zip",
+      "sha256": "45a99cebf01218418d51835a1fec4846e714744e4b45102aebf8a503e456f48f",
+      "size": 643875,
       "releaseNotes": [
+        {
+          "version": "0.9.0",
+          "date": "2027-01-01",
+          "notes": [
+            "New Line tool (L): a straight line, solid, dashed or dotted, in any color and thickness. Shift snaps its angle.",
+            "Right-clicking an open screenshot now asks before discarding it.",
+            "With the animations of Windows turned off, answering a question with Esc right away no longer leaves the editor stuck."
+          ]
+        },
         {
           "version": "0.8.3",
           "date": "2026-12-28",
