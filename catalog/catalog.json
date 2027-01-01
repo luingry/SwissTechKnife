@@ -1011,11 +1011,21 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.1.0",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.1.0/pomegrid-0.1.0.zip",
-      "sha256": "31708def4eeb921e5b06d8d974d47d2b0eccb5dff947f40c6b786ac62000797d",
-      "size": 702985,
+      "version": "0.2.0",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.0/pomegrid-0.2.0.zip",
+      "sha256": "678db075139518549df1607888cfa963905616da946c6de105296fd1444095c8",
+      "size": 751885,
       "releaseNotes": [
+        {
+          "version": "0.2.0",
+          "date": "2027-01-01",
+          "notes": [
+            "One map of the whole disk: every file is a block inside its folder, down to the size of a pixel.",
+            "Zoom with the wheel and drag to move. Small blocks show their names as they grow.",
+            "A tree of folders and files, the largest first. Click a block and the tree opens at it.",
+            "Drag the line between the tree and the map to give either one more room."
+          ]
+        },
         {
           "version": "0.1.0",
           "date": "2026-12-31",
