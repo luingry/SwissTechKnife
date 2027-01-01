@@ -1020,11 +1020,20 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.2.4",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.4/pomegrid-0.2.4.zip",
-      "sha256": "60584d4b67dfafd935c9a314971abb3cc697d6dd6d9c816e8f539da873fd64b8",
-      "size": 773283,
+      "version": "0.2.5",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.5/pomegrid-0.2.5.zip",
+      "sha256": "27a4a2ae1b6aa6bf4240b68346b9d85f84555a6add45c3d00f519c7598da04d4",
+      "size": 786520,
       "releaseNotes": [
+        {
+          "version": "0.2.5",
+          "date": "2027-01-01",
+          "notes": [
+            "Delete a file or a folder with the right button, on the map, in the tree or in the search: to the Recycle Bin, or for good with a second click.",
+            "The folders Windows needs cannot be deleted from here.",
+            "Names on the map keep the same size at any zoom."
+          ]
+        },
         {
           "version": "0.2.4",
           "date": "2027-01-01",
