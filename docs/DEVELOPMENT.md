@@ -47,7 +47,15 @@ The app reads the published `catalog/catalog.json` of this repository (raw GitHu
 
 The catalog, packages, installers and icons are only fetched over https. A catalog on this computer (a path, or `http://localhost`) may also name local files and `http://localhost` addresses. Downloads stop at the catalog's `size`, and at 512 MB in any case.
 
-Pushing `catalog/catalog.json` is what announces new modules and updates. How often installs check is the user's choice in Settings (every 2 minutes by default). A running app asks with the catalog's ETag and does nothing when it did not change; GitHub's raw file cache can add up to 5 minutes before a push is visible.
+Pushing `catalog/catalog.json` is what announces new modules and updates. Running apps do not ask for it, they are told:
+
+1. A module's release reaches the Worker in `tools/catalog-worker` through a GitHub webhook, and it starts the **Sync catalog** workflow, which commits the catalog.
+2. The push reaches the same Worker, which sends the commit to every connected app (`UpdateListener`, one idle WebSocket per app).
+3. The app reads the catalog from that commit's raw address. The address of `main` is not used for 10 minutes after an announcement: GitHub may serve its previous file for 5 minutes.
+
+Checks with the catalog's ETag remain as a safety net: hourly while connected, every 2 minutes while not. All of this is the default, **Right away**; with any other frequency in Settings, or another catalog, the app keeps no connection and only checks when due.
+
+The Worker only names a commit. It could name one from a fork of this repository (GitHub serves those under the same address), so whoever controls the Worker controls the catalog: protect the Cloudflare account and `WEBHOOK_SECRET` like write access to `main`.
 
 ## Self-update
 
@@ -70,6 +78,6 @@ When a check finds a newer version, Settings shows a notice and a toast; *Update
 1. Bump `<Version>` in `Directory.Build.props` and commit.
 2. `powershell -File scripts/publish-host.ps1 -Notes "Nota 1.", "Nota 2."` builds the installer, creates the GitHub release `v<version>`, checks the served file's hash, deletes the releases past the 3 most recent ([Releases kept](MODULES.md#releases-kept)) and writes the catalog `"host"` entry.
 3. Module packages whose catalog `package` is a local file name: upload them to the release (`gh release upload`) and set the absolute URL, `sha256` and `size` in `catalog/catalog.json`.
-4. Commit and push `catalog/catalog.json`: installs pick the update up at their next check.
+4. Commit and push `catalog/catalog.json`: running apps show the update within seconds.
 
 `powershell -File scripts/test-host-update.ps1` runs an end-to-end update from a local feed (per-user test install, no UAC).

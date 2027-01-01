@@ -38,6 +38,7 @@ namespace SwissTechKnife.Core
         private readonly HttpClient _http;
         /// <summary>The last catalog this session got from its source, so a repeated check can tell that nothing changed.</summary>
         private volatile Snapshot _last;
+        private volatile Announcement _announced;
 
         public CatalogClient(HostPaths paths) : this(paths, null)
         {
@@ -52,6 +53,35 @@ namespace SwissTechKnife.Core
 
         /// <summary>Published catalog: module and host updates reach every install through it.</summary>
         public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/luingry/SwissTechKnife/main/catalog/catalog.json";
+
+        /// <summary>The same file as of one commit. Unlike the address of a branch, GitHub never serves an older copy of it.</summary>
+        private const string CommitCatalogUrl = "https://raw.githubusercontent.com/luingry/SwissTechKnife/{0}/catalog/catalog.json";
+
+        /// <summary>GitHub may serve the branch's previous file for 5 minutes after a push; twice that, to be safe.</summary>
+        private static readonly TimeSpan BranchDelay = TimeSpan.FromMinutes(10);
+
+        /// <summary>
+        /// The published catalog is now the one in this commit. Until the branch's address has surely caught up, every
+        /// load and check reads the commit, so nothing goes back to the older file. False when it was already known.
+        /// </summary>
+        public bool Announce(string commit)
+        {
+            if (_announced?.Commit == commit)
+            {
+                return false;
+            }
+            _announced = new Announcement(commit, DateTime.UtcNow + BranchDelay);
+            return true;
+        }
+
+        /// <summary>Where the catalog is read from right now; it keeps being known by <paramref name="uri"/>.</summary>
+        private Uri AddressOf(Uri uri)
+        {
+            Announcement announced = _announced;
+            return announced != null && DateTime.UtcNow < announced.ExpiresUtc && uri.AbsoluteUri == DefaultCatalogUrl
+                ? new Uri(string.Format(CommitCatalogUrl, announced.Commit))
+                : uri;
+        }
 
         /// <summary>Catalog bundled with the installer: used offline before any online catalog was cached.</summary>
         public static Uri BundledCatalogUri(string appDirectory) => new Uri(Path.GetFullPath(Path.Combine(appDirectory, "feed", "catalog.json")));
@@ -144,7 +174,7 @@ namespace SwissTechKnife.Core
             }
             else
             {
-                using (HttpResponseMessage response = await GetAsync(_http, uri, HttpCompletionOption.ResponseContentRead, cancellationToken, known?.ETag).ConfigureAwait(false))
+                using (HttpResponseMessage response = await GetAsync(_http, AddressOf(uri), HttpCompletionOption.ResponseContentRead, cancellationToken, known?.ETag).ConfigureAwait(false))
                 {
                     if (known != null && response.StatusCode == HttpStatusCode.NotModified)
                     {
@@ -321,6 +351,19 @@ namespace SwissTechKnife.Core
             {
                 Log.Warn(Source, "Could not cache catalog: " + ex.Message);
             }
+        }
+
+        private sealed class Announcement
+        {
+            public Announcement(string commit, DateTime expiresUtc)
+            {
+                Commit = commit;
+                ExpiresUtc = expiresUtc;
+            }
+
+            public string Commit { get; }
+
+            public DateTime ExpiresUtc { get; }
         }
 
         private sealed class Snapshot

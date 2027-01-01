@@ -23,9 +23,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '20'
+      # No setup-node: the runner's own Node (20 or newer) is enough, and every second here delays a release.
       - name: Sync and commit
         env:
           GITHUB_TOKEN: ${{ github.token }}

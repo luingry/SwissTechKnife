@@ -83,7 +83,7 @@ namespace SwissTechKnife.ViewModels
 
         public IReadOnlyList<FrequencyOption> FrequencyOptions { get; } = new[]
         {
-            new FrequencyOption(UpdateSchedule.Frequent, "EveryTwoMinutes"),
+            new FrequencyOption(UpdateSchedule.Frequent, "RightAway"),
             new FrequencyOption(UpdateSchedule.Daily, "Daily"),
             new FrequencyOption(UpdateSchedule.Weekly, "Weekly"),
             new FrequencyOption(UpdateSchedule.Monthly, "Monthly"),

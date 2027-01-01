@@ -32,7 +32,9 @@ namespace SwissTechKnife.Tests
             Run("Catalog timeout falls back to the saved catalog; a user cancellation does not", CatalogTimeout);
             Run("Saved catalog loads without the network, only for its own address", CatalogSaved);
             Run("A repeated catalog check only delivers a catalog that changed", CatalogCheck);
-            Run("Update checks run every 2 minutes unless another frequency was chosen", Schedule);
+            Run("An announced catalog is read from its commit, not from the branch's cached file", CatalogAnnounced);
+            Run("Update checks run every 2 minutes unless announced or another frequency was chosen", Schedule);
+            Run("The update listener reports announced catalogs and comes back after a drop", ListenerReconnects);
             Run("IPv4 takes over only when IPv6 does not answer", Ipv4TakesOver);
             Run("A failed request looks for the route again", FailedRequestProbesAgain);
             Run("Install extracts a valid package", InstallValid);
@@ -430,8 +432,84 @@ namespace SwissTechKnife.Tests
             }
         }
 
+        private static void CatalogAnnounced()
+        {
+            using (var sandbox = new Sandbox())
+            {
+                var server = new CatalogHandler { Module = "first", ETag = "\"1\"" };
+                using (var http = new HttpClient(server))
+                {
+                    var published = new Uri(CatalogClient.DefaultCatalogUrl);
+                    string commit = new string('a', 40);
+                    var client = new CatalogClient(sandbox.Paths, http);
+                    client.CheckAsync(published, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(server.Requested == published, "the branch until something is announced");
+
+                    Assert(client.Announce(commit) && !client.Announce(commit), "a repeated announcement is not news");
+                    server.Module = "second";
+                    server.ETag = "\"2\"";
+                    CatalogResult result = client.CheckAsync(published, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(server.Requested.AbsoluteUri == published.AbsoluteUri.Replace("/main/", "/" + commit + "/"), "read from the commit: " + server.Requested);
+                    Assert(result.Source == published && result.Catalog.Modules.Single().Id == "second", "still known by the published address");
+                    Assert(client.TryLoadSavedAsync(published, CancellationToken.None).GetAwaiter().GetResult() != null, "and saved under it");
+
+                    client.LoadAsync(published, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(server.Requested.AbsoluteUri.Contains(commit), "a manual check does not go back to the older file");
+                    var other = new Uri("https://catalog.invalid/catalog.json");
+                    client.LoadAsync(other, CancellationToken.None).GetAwaiter().GetResult();
+                    Assert(server.Requested == other, "another catalog is left alone");
+                }
+            }
+        }
+
+        private static void ListenerReconnects()
+        {
+            string first = new string('1', 40), second = new string('2', 40);
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            using (var server = new HttpListener())
+            using (var heard = new System.Collections.Concurrent.BlockingCollection<string>())
+            using (var listener = new UpdateListener(new Uri("ws://localhost:" + port + "/updates"), heard.Add, TimeSpan.FromMilliseconds(50)))
+            {
+                server.Prefixes.Add("http://localhost:" + port + "/");
+                server.Start();
+                System.Net.WebSockets.WebSocket Accept()
+                {
+                    Task<HttpListenerContext> request = server.GetContextAsync();
+                    Assert(request.Wait(10000), "the app connects");
+                    return request.Result.AcceptWebSocketAsync(null).GetAwaiter().GetResult().WebSocket;
+                }
+                void Send(System.Net.WebSockets.WebSocket socket, string text) => socket.SendAsync(new ArraySegment<byte>(System.Text.Encoding.UTF8.GetBytes(text)),
+                    System.Net.WebSockets.WebSocketMessageType.Text, true, CancellationToken.None).GetAwaiter().GetResult();
+                string Next() => heard.TryTake(out string commit, 10000) ? commit : null;
+
+                listener.Listen(true);
+                listener.Listen(true); // no second connection
+                System.Net.WebSockets.WebSocket connection = Accept();
+                Send(connection, "something newer");
+                Send(connection, "catalog ../../evil");
+                Send(connection, "catalog " + first + new string('x', 600));
+                Send(connection, "catalog " + first);
+                Assert(Next() == first && heard.Count == 0, "only a well-formed announcement counts");
+                Assert(listener.IsConnected, "connected");
+
+                connection.Abort();
+                connection = Accept();
+                Send(connection, "catalog " + second);
+                Assert(Next() == second && listener.IsConnected, "back after a drop");
+
+                Task<HttpListenerContext> another = server.GetContextAsync();
+                listener.Listen(false);
+                Assert(!listener.IsConnected && !another.Wait(500), "stays away once stopped");
+                connection.Abort();
+            }
+        }
+
         private sealed class CatalogHandler : HttpMessageHandler
         {
+            public Uri Requested;
             public string Module;
             public string ETag;
             public bool Fail;
@@ -439,6 +517,7 @@ namespace SwissTechKnife.Tests
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                Requested = request.RequestUri;
                 if (Fail)
                 {
                     return Task.FromException<HttpResponseMessage>(new HttpRequestException("scripted"));
@@ -465,6 +544,9 @@ namespace SwissTechKnife.Tests
             var now = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
             bool Due(string frequency, TimeSpan ago) => UpdateSchedule.IsDue(frequency, UpdateSchedule.FormatUtc(now - ago), now);
             Assert(Due(null, TimeSpan.FromMinutes(2)) && !Due(null, TimeSpan.FromSeconds(119)), "every 2 minutes by default");
+            bool Listening(string frequency, TimeSpan ago) => UpdateSchedule.IsDue(frequency, UpdateSchedule.FormatUtc(now - ago), now, listening: true);
+            Assert(!Listening(null, TimeSpan.FromMinutes(59)) && Listening(null, TimeSpan.FromHours(1)), "hourly while updates are announced");
+            Assert(Listening("daily", TimeSpan.FromDays(1)) && !Listening("never", TimeSpan.FromDays(999)), "other frequencies do not change");
             Assert(!Due("daily", TimeSpan.FromHours(23)) && Due("daily", TimeSpan.FromDays(1)), "a chosen daily check stays daily");
             Assert(!Due("weekly", TimeSpan.FromDays(6)) && !Due("never", TimeSpan.FromDays(999)), "weekly and never");
             Assert(UpdateSchedule.IsDue(null, null, now), "never checked before");

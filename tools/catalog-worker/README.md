@@ -1,53 +1,71 @@
 # Catalog worker
 
-A Cloudflare Worker (free plan) that gets new module releases into `catalog/catalog.json` within a minute or two.
+A Cloudflare Worker (free plan) that gets a new release to every running SwissTechKnife within seconds.
+
+```
+module release published ──webhook──▶ Worker ──dispatch──▶ Sync catalog workflow ──push──▶ main
+catalog.json pushed      ──webhook──▶ Worker ──WebSocket──▶ every connected app
+```
 
 ## Why
 
-`.github/workflows/sync-catalog.yml` runs `scripts/sync-catalog.mjs`, which commits new module releases to the
-catalog every install reads. Its `*/15` cron is starved by GitHub: in practice scheduled runs happen 4 to 12 hours
-apart. Module repositories could fire `repository_dispatch`, but each would need its own PAT secret, and personal
-accounts have no shared secrets. This Worker holds the single token instead and polls.
-
-The 15-minute cron stays as a fallback.
+- `.github/workflows/sync-catalog.yml` has a `*/15` cron, but GitHub starves it: scheduled runs happen 4 to 12 hours
+  apart. Something has to start it, with one token instead of one per module repository.
+- The published catalog's address (`raw.githubusercontent.com/…/main/…`) is cached for 5 minutes, and a query string does
+  not get around it. An app that polls it hears late however often it asks. The address of a commit has no such delay, but
+  somebody has to name the commit.
 
 ## What it does
 
-Every minute (Cron Trigger `* * * * *`):
+| Address | For |
+|---|---|
+| `GET /updates` (WebSocket) | The app (`UpdateListener`). Sends `catalog <commit>` when it connects and whenever the catalog changes. Apps never send anything. |
+| `POST /github` | GitHub's webhooks: `release` from the module repositories, `push` from this one. Requests without a valid signature are refused. |
 
-1. Reads the published catalog (`raw.githubusercontent.com/luingry/SwissTechKnife/main/catalog/catalog.json`) and
-   derives each module's repository exactly like `sourceRepo()` in `scripts/sync-catalog.mjs`: the GitHub
-   `homepage`, or this repository when there is none. New modules need no configuration.
-2. For each repository, requests `GET /repos/<repo>/releases?per_page=10` with `If-None-Match`. A `304` costs
-   nothing against the rate limit. Not `/releases/latest`: repositories that also publish app releases (SmoothMice)
-   would hide their module package behind a release that has none.
-3. Picks the highest-versioned uploaded `<id>-<x.y.z>.zip` asset among those releases (drafts and prereleases
-   skipped, like `newestRelease()` in the sync script). A package still uploading is picked up on a later tick.
-4. When any repository's newest package changed, it dispatches `sync-catalog.yml` on `main` once for that tick.
+Everything happens in one Durable Object, `Hub`. Its sockets hibernate: connected apps cost nothing while there is no news.
 
-State is one KV key, `state`, in the `STATE` namespace: `{ repos: { "<owner>/<repo>": { pkg, etag, etagSavedAt } } }`.
-A repository seen for the first time (including the first run ever) is seeded without dispatching. KV is written
-only when a package changes, or when only the ETag changed and it was last saved 10+ minutes ago (asset download counts
-change the ETag), which keeps writes well under the free limit of 1,000 a day.
+Every minute (cron) it also looks for what a lost webhook would have announced: the newest `<id>-<x.y.z>.zip` of each
+module's repository, and the catalog's last commit. Requests carry ETags, and a `304` costs nothing against GitHub's rate
+limit. So a module repository without a webhook still works, up to a minute later. Repositories are derived like
+`sourceRepo()` in `scripts/sync-catalog.mjs`; one seen for the first time is recorded without dispatching.
 
-Budget: about 8 GitHub requests a minute, almost all `304`; at most 10 subrequests per tick.
+Not `/releases/latest`: repositories that also publish app releases (SmoothMice) would hide their module package.
 
-## Deploy
+## Free plan
+
+A connection is one request, whatever its length; messages to apps and keep-alive frames are free. The limit is 100,000
+requests a day, for all apps together. The cron uses 1,440. Past the limit apps cannot connect and check every 2 minutes
+by themselves until midnight UTC.
+
+## Test and deploy
+
+Needs Node.js 22.19 or newer.
 
 ```powershell
 cd tools/catalog-worker
+npm ci
+npm test
 npx wrangler deploy
 npx wrangler secret put GITHUB_TOKEN
+npx wrangler secret put WEBHOOK_SECRET
 ```
 
-`GITHUB_TOKEN` is a fine-grained PAT with **Actions: Read and write** on `luingry/SwissTechKnife` (public module
-repositories need nothing more). It lives only as a Worker secret; never put it in `wrangler.toml` or the logs.
-The Worker has no HTTP endpoint (`workers_dev = false`).
+- `GITHUB_TOKEN`: fine-grained PAT with **Actions: Read and write** on `luingry/SwissTechKnife`.
+- `WEBHOOK_SECRET`: a long random text, the same one in every webhook.
+
+Both live only as Worker secrets; never put them in `wrangler.toml` or the logs. A deploy drops every connection; apps come
+back within seconds.
+
+### Webhooks
+
+In **Settings > Webhooks** of each repository: payload URL `https://stk-catalog-worker.luingry-winputlan.workers.dev/github`,
+content type `application/json`, the secret above, and a single event: **Pushes** here, **Releases** in a module's repository.
+
+The address is also in the app (`UpdateListener.DefaultEndpoint`): changing it needs a release, and older versions go back
+to checking every 2 minutes.
 
 ## Operate
 
-- Logs: `npx wrangler tail stk-catalog-worker`, or Workers > stk-catalog-worker > Logs in the dashboard
-  (observability is enabled).
-- Force a re-dispatch test: edit the `state` key in KV and change one repository's `pkg`; the next tick dispatches.
-- Reset: delete the `state` key; the next tick re-seeds without dispatching.
+- Logs: `npx wrangler tail stk-catalog-worker`, or Workers > stk-catalog-worker > Logs in the dashboard.
+- Webhook deliveries, with a button to send one again: **Settings > Webhooks > Recent Deliveries** of the repository.
 - Token expired or revoked: ticks log `HTTP 401`; set a new one with `npx wrangler secret put GITHUB_TOKEN`.
