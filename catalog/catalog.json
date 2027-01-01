@@ -1,11 +1,18 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.8.2",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.2/SwissTechKnife-0.8.2-setup.exe",
-    "sha256": "4e84dc315d4548ffeb1093284ffbf9593ab1bc17edea48340620efd2f66edb51",
-    "size": 3193137,
+    "version": "0.8.3",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.3/SwissTechKnife-0.8.3-setup.exe",
+    "sha256": "1520fad55c762c3f83d913f01f3149876f8edb7391b14870e6157f18516326b4",
+    "size": 6935175,
     "releaseNotes": [
+      {
+        "version": "0.8.3",
+        "date": "2027-01-01",
+        "notes": [
+          "New versions of SwissTechKnife and its modules show up seconds after they come out, without the app having to look for them."
+        ]
+      },
       {
         "version": "0.8.2",
         "date": "2026-12-28",
