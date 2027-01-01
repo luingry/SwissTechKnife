@@ -59,6 +59,9 @@ namespace SwissTechKnife.Modules
         /// <summary>Assigned to every item; the shell owns enable/disable (navigation, notices).</summary>
         public Action<ModuleItem, bool> ToggleHandler { get; set; }
 
+        /// <summary>Set by the shell, for every item: <see cref="ModuleItem.ChecksRightAway"/>.</summary>
+        public Func<bool> ChecksRightAway { get; set; }
+
         public ModuleItem Find(string id) => Items.FirstOrDefault(i => i.Id == id);
 
         /// <summary>Shows installed modules immediately (works offline, before the catalog arrives).</summary>
@@ -485,7 +488,7 @@ namespace SwissTechKnife.Modules
             ModuleItem item = Find(id);
             if (item == null)
             {
-                item = new ModuleItem(id) { ToggleHandler = ToggleHandler, TrayIconHandler = SetTrayIcon };
+                item = new ModuleItem(id) { ToggleHandler = ToggleHandler, TrayIconHandler = SetTrayIcon, ChecksRightAway = ChecksRightAway };
                 Items.Add(item);
             }
             return item;
