@@ -1011,11 +1011,18 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.2.0",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.0/pomegrid-0.2.0.zip",
-      "sha256": "678db075139518549df1607888cfa963905616da946c6de105296fd1444095c8",
-      "size": 751885,
+      "version": "0.2.1",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.1/pomegrid-0.2.1.zip",
+      "sha256": "72206e5801c529f3aca0ee870eb00215f7ec43864e3ee99ea7e68510f440cce4",
+      "size": 753448,
       "releaseNotes": [
+        {
+          "version": "0.2.1",
+          "date": "2027-01-01",
+          "notes": [
+            "The zoom of the map asks less than half as much of the graphics card, and a little less of the processor."
+          ]
+        },
         {
           "version": "0.2.0",
           "date": "2027-01-01",
