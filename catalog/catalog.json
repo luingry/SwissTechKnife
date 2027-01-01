@@ -1011,11 +1011,19 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.2.1",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.1/pomegrid-0.2.1.zip",
-      "sha256": "72206e5801c529f3aca0ee870eb00215f7ec43864e3ee99ea7e68510f440cce4",
-      "size": 753448,
+      "version": "0.2.2",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.2/pomegrid-0.2.2.zip",
+      "sha256": "8c016980759e62677c4a7ea5ef41368e3e04a23068d2450976899f12242c35fa",
+      "size": 758165,
       "releaseNotes": [
+        {
+          "version": "0.2.2",
+          "date": "2027-01-01",
+          "notes": [
+            "Access for AI agents works in Claude for Windows also when the app keeps an old copy of the setting. Your choice is kept.",
+            "After the update, open Pomegrid and accept the update of the service: the agents use the copy that comes with it."
+          ]
+        },
         {
           "version": "0.2.1",
           "date": "2027-01-01",
