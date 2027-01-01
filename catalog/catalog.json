@@ -1,11 +1,19 @@
 {
   "schema": 1,
   "host": {
-    "version": "0.8.3",
-    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.3/SwissTechKnife-0.8.3-setup.exe",
-    "sha256": "1520fad55c762c3f83d913f01f3149876f8edb7391b14870e6157f18516326b4",
-    "size": 6935175,
+    "version": "0.8.4",
+    "installer": "https://github.com/luingry/SwissTechKnife/releases/download/v0.8.4/SwissTechKnife-0.8.4-setup.exe",
+    "sha256": "d158bf4e3cbfaa9214eec0ccc73140d9c5d40f2e976fbe2abe97a13ecfe43ee3",
+    "size": 6936104,
     "releaseNotes": [
+      {
+        "version": "0.8.4",
+        "date": "2027-01-01",
+        "notes": [
+          "In the module list, clicking an enabled module now opens it, just like in Your modules.",
+          "Available modules show an Install button when you point at them."
+        ]
+      },
       {
         "version": "0.8.3",
         "date": "2027-01-01",
