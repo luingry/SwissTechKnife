@@ -1,5 +1,12 @@
 # Resolved errors
 
+## 2027-01-01 — A release took 4 to 8 minutes to show up in running apps
+
+- Symptom: after a module release was published, apps offered it minutes later although they checked every 2 minutes and every check succeeded.
+- Cause: three waits in a row. The Worker polled the module repositories once a minute and the workflow took 18 s more (16 to 84 s measured over 18 releases); `raw.githubusercontent.com/…/main/…` is cached for 5 minutes (`max-age=300`); then up to 2 minutes until the app's next check.
+- Solution: nobody polls any more. GitHub webhooks tell the Worker about releases and catalog pushes, and it tells the connected apps (`UpdateListener`), which read the catalog by commit. Details: `docs/DEVELOPMENT.md`, *Catalog*.
+- Avoid: a query string does not get around the cache of raw.githubusercontent.com (`?t=…` was still a `HIT`); only the address of a commit does. After reading a commit, do not go back to the `main` address for 10 minutes: it may still serve the older file and take the update away again.
+
 ## 2026-12-28 — The host grew to 730 MB private, 150 threads and 12,000 handles in two days
 
 - Symptom: memory, threads and handles only went up; another 860 MB of Frameboise screenshots stayed mapped. The host alone, in a fresh profile, uses 66 MB in the notification area and 105 MB once its window was opened, so the host was not the cause.

@@ -31,6 +31,11 @@ namespace SwissTechKnife.Core
         {
         }
 
+        /// <summary>Only for <see cref="PrepareAsync"/>: connections made without an HttpClient (WebSockets).</summary>
+        public Ipv4Fallback()
+        {
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uri uri = request.RequestUri;
@@ -51,7 +56,8 @@ namespace SwissTechKnife.Core
             }
         }
 
-        private async Task PrepareAsync(Uri uri)
+        /// <summary>Picks the route for the next connection to this http(s) address.</summary>
+        internal async Task PrepareAsync(Uri uri)
         {
             ServicePoint servicePoint = ServicePointManager.FindServicePoint(uri);
             if (!string.Equals(servicePoint.Address.Host, uri.Host, StringComparison.OrdinalIgnoreCase))
@@ -77,7 +83,7 @@ namespace SwissTechKnife.Core
             }
         }
 
-        private void Forget(Uri uri)
+        internal void Forget(Uri uri)
         {
             lock (_probes)
             {

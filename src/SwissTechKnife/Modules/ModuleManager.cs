@@ -116,6 +116,9 @@ namespace SwissTechKnife.Modules
             return true;
         }
 
+        /// <summary>The update service named the commit that holds the current catalog. False when it was already known.</summary>
+        public bool AnnounceCatalog(string commit) => _catalog.Announce(commit);
+
         private void ApplyCatalog(CatalogResult result, bool refreshIcons)
         {
             LastCatalog = result;

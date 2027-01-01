@@ -63,7 +63,11 @@ namespace SwissTechKnife.ViewModels
         private string _settingsError;
         private readonly SettingsStore _settings;
         private readonly DispatcherTimer _updateTimer;
+        private readonly UpdateListener _listener;
         private bool _backgroundCheckFailing;
+        private bool _isChecking;
+        /// <summary>A catalog was announced and not fetched yet.</summary>
+        private bool _announced;
         private bool _isSettingsActive;
         private string _storeSignature;
         private string _sidebarSignature;
@@ -77,13 +81,16 @@ namespace SwissTechKnife.ViewModels
             var hostUpdate = new HostUpdateViewModel(hostUpdater, hostVersion, Notify, exitForUpdate);
             Settings = new SettingsViewModel(settings, exePath, applyTray, () => ReloadCatalogAsync(force: true, announce: true), Notify, hostUpdate);
             // A regular look at the schedule; the check itself only runs when the chosen frequency is due.
-            _updateTimer = new DispatcherTimer(UpdateSchedule.FrequentInterval, DispatcherPriority.Background, async (s, e) =>
+            _updateTimer = new DispatcherTimer(UpdateSchedule.FrequentInterval, DispatcherPriority.Background, async (s, e) => await CheckIfNeededAsync(), Dispatcher.CurrentDispatcher);
+            Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
+            _listener = new UpdateListener(UpdateListener.DefaultEndpoint, commit => dispatcher.BeginInvoke(new Action(() => OnCatalogAnnounced(commit)), DispatcherPriority.Background));
+            Settings.PropertyChanged += (s, e) =>
             {
-                if (!IsCatalogLoading && UpdateSchedule.IsDue(_settings.Current.UpdateFrequency, _settings.Current.LastUpdateCheckUtc, DateTime.UtcNow))
+                if (e.PropertyName == nameof(SettingsViewModel.UpdateFrequency))
                 {
-                    await CheckInBackgroundAsync();
+                    ListenForUpdates();
                 }
-            }, Dispatcher.CurrentDispatcher);
+            };
             _manager = manager;
             _catalogUri = catalogUri;
             _restart = restart;
@@ -601,13 +608,61 @@ namespace SwissTechKnife.ViewModels
             {
                 Notify(Strings.Get("UpdateCheckFailed"), NotificationKind.Warning);
             }
+            if (_announced)
+            {
+                await CheckIfNeededAsync(); // It arrived while this load ran.
+            }
         }
 
         /// <summary>
-        /// The scheduled check while the app runs. It is silent: no loading state, and a failure leaves everything as it
+        /// Lets the update service announce new versions. Only for the published catalog, and only when the user wants to
+        /// hear right away: any other frequency keeps no connection.
+        /// </summary>
+        public void ListenForUpdates() => _listener.Listen(
+            UpdateSchedule.Normalize(_settings.Current.UpdateFrequency) == UpdateSchedule.Frequent
+            && _catalogUri().AbsoluteUri == CatalogClient.DefaultCatalogUrl);
+
+        private async void OnCatalogAnnounced(string commit)
+        {
+            if (_manager.AnnounceCatalog(commit))
+            {
+                _announced = true;
+                await CheckIfNeededAsync();
+            }
+        }
+
+        /// <summary>Checks in the background when a catalog was announced or the schedule is due; a failed check waits for the next timer tick.</summary>
+        private async Task CheckIfNeededAsync()
+        {
+            if (_isChecking)
+            {
+                return; // The running loop sees what was announced meanwhile.
+            }
+            _isChecking = true;
+            try
+            {
+                while (!IsCatalogLoading && (_announced || UpdateSchedule.IsDue(_settings.Current.UpdateFrequency, _settings.Current.LastUpdateCheckUtc, DateTime.UtcNow, _listener.IsConnected)))
+                {
+                    bool announced = _announced;
+                    _announced = false;
+                    if (!await CheckInBackgroundAsync())
+                    {
+                        _announced |= announced;
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                _isChecking = false;
+            }
+        }
+
+        /// <summary>
+        /// The check while the app runs. It is silent: no loading state, and a failure (false) leaves everything as it
         /// is until the next try. Only a catalog that changed reaches the lists.
         /// </summary>
-        private async Task CheckInBackgroundAsync()
+        private async Task<bool> CheckInBackgroundAsync()
         {
             int updatesBefore = UpdateCount;
             HashSet<string> offeredBefore = OfferedModules();
@@ -621,12 +676,12 @@ namespace SwissTechKnife.ViewModels
                 settings.LastUpdateCheckUtc = UpdateSchedule.FormatUtc(startedUtc);
                 if (UpdateSchedule.Interval(settings.UpdateFrequency) > UpdateSchedule.FrequentInterval)
                 {
-                    _settings.Save(); // Every 2 minutes it is not worth a disk write: the next start checks anyway.
+                    _settings.Save(); // Checks this frequent are not worth a disk write: the next start checks anyway.
                 }
                 Settings.RefreshLastCheck();
                 if (!changed || IsCatalogLoading)
                 {
-                    return; // A check the user started meanwhile reports for both.
+                    return true; // A check the user started meanwhile reports for both.
                 }
                 CatalogState = CatalogState.Ready;
                 if (await ApplyLoadedCatalogAsync())
@@ -634,6 +689,7 @@ namespace SwissTechKnife.ViewModels
                     NotifyHostUpdate();
                 }
                 AnnounceModules(updatesBefore, offeredBefore);
+                return true;
             }
             catch (Exception ex)
             {
@@ -643,6 +699,7 @@ namespace SwissTechKnife.ViewModels
                     _backgroundCheckFailing = true;
                     Log.Warn(Source, "Scheduled update check failed; trying again every few minutes: " + ex.Message);
                 }
+                return false;
             }
             finally
             {

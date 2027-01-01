@@ -6,7 +6,7 @@ namespace SwissTechKnife.Core
     /// <summary>When the catalog should be checked again for updates, from the user's frequency setting.</summary>
     public static class UpdateSchedule
     {
-        /// <summary>Every 2 minutes, the default.</summary>
+        /// <summary>The default: as soon as the update service announces it, or every 2 minutes while it can't be reached.</summary>
         public const string Frequent = "frequent";
         public const string Daily = "daily";
         public const string Weekly = "weekly";
@@ -15,6 +15,9 @@ namespace SwissTechKnife.Core
 
         /// <summary>The shortest interval: also how often a running app looks at the schedule.</summary>
         public static readonly TimeSpan FrequentInterval = TimeSpan.FromMinutes(2);
+
+        /// <summary>Replaces <see cref="FrequentInterval"/> while updates are announced: only a safety net.</summary>
+        public static readonly TimeSpan ListeningInterval = TimeSpan.FromHours(1);
 
         public static string Normalize(string frequency)
         {
@@ -49,12 +52,17 @@ namespace SwissTechKnife.Core
         public static string FormatUtc(DateTime utc) => utc.ToString("o", CultureInfo.InvariantCulture);
 
         /// <summary>True when an automatic check should run now.</summary>
-        public static bool IsDue(string frequency, string lastCheckUtc, DateTime nowUtc)
+        /// <param name="listening">Updates are being announced (<see cref="UpdateListener.IsConnected"/>).</param>
+        public static bool IsDue(string frequency, string lastCheckUtc, DateTime nowUtc, bool listening = false)
         {
             TimeSpan? interval = Interval(frequency);
             if (interval == null)
             {
                 return false;
+            }
+            if (listening && Normalize(frequency) == Frequent)
+            {
+                interval = ListeningInterval;
             }
             DateTime? last = ParseUtc(lastCheckUtc);
             return last == null || nowUtc - last.Value >= interval.Value || last.Value > nowUtc.AddMinutes(5);

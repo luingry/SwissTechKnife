@@ -181,6 +181,7 @@ namespace SwissTechKnife
             {
                 Log.Error(Source, "Could not load the catalog", ex);
             }
+            shell.ListenForUpdates();
         }
 
         /// <summary>
