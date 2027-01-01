@@ -89,6 +89,10 @@ namespace SwissTechKnife.ViewModels
                 if (e.PropertyName == nameof(SettingsViewModel.UpdateFrequency))
                 {
                     ListenForUpdates();
+                    foreach (ModuleItem item in _manager.Items)
+                    {
+                        item.RefreshUpdateButton();
+                    }
                 }
             };
             _manager = manager;
@@ -109,6 +113,7 @@ namespace SwissTechKnife.ViewModels
             };
             manager.WentBack += message => Notify(message, NotificationKind.Error);
             manager.ToggleHandler = SetEnabled;
+            manager.ChecksRightAway = () => Settings.ChecksRightAway;
             manager.Reloading += OnModuleReloading;
             manager.Reloaded += OnModuleReloaded;
 

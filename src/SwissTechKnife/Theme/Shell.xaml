@@ -419,12 +419,56 @@
     </DataTemplate>
 
     <!-- Per-module "Check for updates": same button and progress ring as the title bar's, for one installed module.
+         Green when it has an update. With updates looked for right away, it is only there for that (ShowUpdateButton).
          DataContext: ModuleItem; the command lives on the window's ShellViewModel. -->
     <DataTemplate x:Key="ModuleUpdateButton" DataType="{x:Type vm:ModuleItem}">
-        <Grid Width="24" Height="24" Margin="2,0,0,0" Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVisibility}}">
-            <Button Style="{StaticResource Button.Icon.Sm}" ui:Ui.Icon="&#xE72C;" Width="24" Height="24" FontSize="11"
-                    Command="{Binding DataContext.CheckModuleUpdateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                    ToolTip="{infra:Loc CheckForUpdates}" AutomationProperties.Name="{infra:Loc CheckForUpdates}" />
+        <Grid Width="24" Height="24" Margin="2,0,0,0">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Setter Property="Opacity" Value="0" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ShowUpdateButton}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                            <DiscreteObjectKeyFrame KeyTime="0:0:0.2" Value="{x:Static Visibility.Collapsed}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Button ui:Ui.Icon="&#xE72C;" Width="24" Height="24" FontSize="11"
+                    Command="{Binding DataContext.CheckModuleUpdateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.Icon.Sm}">
+                        <Setter Property="ToolTip" Value="{infra:Loc CheckForUpdates}" />
+                        <Setter Property="AutomationProperties.Name" Value="{infra:Loc CheckForUpdates}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasUpdate}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                <Setter Property="ToolTip" Value="{Binding UpdateText}" />
+                                <Setter Property="AutomationProperties.Name" Value="{infra:Loc Update}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
             <!-- Spins while the catalog is checked, then fills with the update download. -->
             <infra:ProgressRing Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsCheckingUpdate, Mode=OneWay}"
                                 Stroke="{StaticResource Brush.Accent}" Track="{StaticResource Brush.Accent.Soft}" Thickness="2" Opacity="0">

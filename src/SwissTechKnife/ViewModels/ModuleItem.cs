@@ -277,6 +277,7 @@ namespace SwissTechKnife.ViewModels
                 if (Set(ref _isBusy, value))
                 {
                     OnPropertyChanged(nameof(ShowUpdateRing));
+                    RefreshUpdateButton();
                 }
             }
         }
@@ -290,12 +291,22 @@ namespace SwissTechKnife.ViewModels
                 if (Set(ref _isCheckingUpdate, value))
                 {
                     OnPropertyChanged(nameof(ShowUpdateRing));
+                    RefreshUpdateButton();
                 }
             }
         }
 
         /// <summary>Progress ring around the update button: spins while checking, fills while updating.</summary>
         public bool ShowUpdateRing => _isBusy || _isCheckingUpdate;
+
+        /// <summary>Set by the shell: true while updates are looked for right away, so there is nothing to check by hand.</summary>
+        public Func<bool> ChecksRightAway { get; set; }
+
+        /// <summary>The version line's update button: always there to check by hand, or only for an update when checks run on their own.</summary>
+        public bool ShowUpdateButton => IsInstalled && (HasUpdate || ShowUpdateRing || ChecksRightAway?.Invoke() != true);
+
+        /// <summary>The check frequency changed.</summary>
+        public void RefreshUpdateButton() => OnPropertyChanged(nameof(ShowUpdateButton));
 
         /// <summary>0..1 while installing/updating.</summary>
         public double Progress

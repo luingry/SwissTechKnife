@@ -141,6 +141,8 @@ namespace SwissTechKnife.ViewModels
             }
         }
 
+        public bool ChecksRightAway => UpdateFrequency == UpdateSchedule.Frequent;
+
         /// <summary>Reads the Run value each time, so changes made outside the app show correctly.</summary>
         public bool StartWithWindows
         {
