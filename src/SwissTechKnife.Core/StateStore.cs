@@ -111,6 +111,40 @@ namespace SwissTechKnife.Core
             }
         }
 
+        /// <summary>Null follows the SwissTechKnife setting.</summary>
+        public void SetAutoUpdate(string id, bool? on)
+        {
+            lock (_gate)
+            {
+                InstalledModule module = _state.Modules.FirstOrDefault(m => m.Id == id);
+                if (module == null || module.AutoUpdate == on)
+                {
+                    return;
+                }
+                module.AutoUpdate = on;
+                SaveLocked();
+            }
+        }
+
+        /// <summary>The user looked at what the automatic updates brought.</summary>
+        public void MarkUpdateSeen(string id)
+        {
+            lock (_gate)
+            {
+                InstalledModule module = _state.Modules.FirstOrDefault(m => m.Id == id);
+                if (module?.UpdatedFrom == null)
+                {
+                    return;
+                }
+                module.UpdatedFrom = null;
+                if (module.Previous != null)
+                {
+                    module.Previous.UpdatedFrom = null;
+                }
+                SaveLocked();
+            }
+        }
+
         public InstalledModule Remove(string id)
         {
             lock (_gate)
@@ -151,6 +185,7 @@ namespace SwissTechKnife.Core
                 InstalledModule previous = failed.Previous;
                 previous.Enabled = failed.Enabled;
                 previous.ShowTrayIcon = failed.ShowTrayIcon;
+                previous.AutoUpdate = failed.AutoUpdate;
                 previous.FailedVersion = failed.Version;
                 _state.Modules[index] = previous;
                 SaveLocked();

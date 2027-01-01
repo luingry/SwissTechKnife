@@ -122,7 +122,7 @@ namespace SwissTechKnife.Core
         /// The installer stays open, readable but not writable or replaceable, from this last hash until it is running,
         /// so the file that runs is the file that was checked. Readers (UAC and Setup itself included) are not affected.
         /// </remarks>
-        public async Task<(InstallerStartResult Result, int ExitCode)> StartInstallerAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, CancellationToken cancellationToken)
+        public async Task<(InstallerStartResult Result, int ExitCode)> StartInstallerAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, CancellationToken cancellationToken, bool automatic = false)
         {
             // The file sat on disk since the download: verify again right before running it.
             FileStream installer = await Task.Run(() => OpenVerified(installerPath, release.Sha256), cancellationToken).ConfigureAwait(false);
@@ -135,7 +135,7 @@ namespace SwissTechKnife.Core
             {
                 // The open file's own path: a link on the way to it cannot lead anywhere else.
                 string verifiedPath = FileRedirection.FinalPath(installer.SafeFileHandle) ?? installerPath;
-                return await StartVerifiedAsync(verifiedPath, release, runningVersion, mutexName, appPath, cancellationToken).ConfigureAwait(false);
+                return await StartVerifiedAsync(verifiedPath, release, runningVersion, mutexName, appPath, automatic, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -159,7 +159,7 @@ namespace SwissTechKnife.Core
             return null;
         }
 
-        private async Task<(InstallerStartResult Result, int ExitCode)> StartVerifiedAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, CancellationToken cancellationToken)
+        private async Task<(InstallerStartResult Result, int ExitCode)> StartVerifiedAsync(string installerPath, HostRelease release, string runningVersion, string mutexName, string appPath, bool automatic, CancellationToken cancellationToken)
         {
             string log = Path.Combine(_paths.Downloads, "host-update-" + VersionText.ParseOrZero(release.Version) + ".log");
             TryDelete(SignalFile);
@@ -171,6 +171,7 @@ namespace SwissTechKnife.Core
                 Installer = installerPath,
                 Log = log,
                 StartedUtc = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                Automatic = automatic,
             });
 
             var info = new ProcessStartInfo(installerPath, HostUpdate.InstallerArguments(log, SignalFile, mutexName, appPath))

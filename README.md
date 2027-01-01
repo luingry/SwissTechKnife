@@ -72,6 +72,7 @@ Click the gear at the bottom of the sidebar:
 
 - **Language:** English (default) or Português (Brasil). The change applies instantly.
 - **Check for updates:** right away (default, new versions show up seconds after they come out), daily, weekly, monthly or never. You can also check by hand, in Settings or next to the version in the title bar. Modules have their own check button when the option isn't "right away"; otherwise it only shows up when there's an update.
+- **Install updates automatically:** new versions of SwissTechKnife and of your enabled modules are installed as they come out. Each module has the same option in its own **Settings** tab, in case you want it different there.
 - **Start with Windows:** SwissTechKnife opens on its own when you sign in.
 - **Hide to the notification area on close:** closing the window keeps your modules running. To quit for good, right-click the icon near the clock and choose **Exit**.
 - **Hide module icons in the notification area:** removes every module icon from near the clock. Right-click the SwissTechKnife icon instead: installed modules are listed there with their icons, grouped into active and inactive; click one to open it, or flip its switch to enable or disable it.
@@ -80,7 +81,9 @@ Click the gear at the bottom of the sidebar:
 
 SwissTechKnife and its modules update from inside the app. When a new version is available you see what changed and choose when to update; everything else is automatic.
 
-Click the version number next to the title to see what's new in the version you're running, or the arrows button beside it to check for a new SwissTechKnife right away. The icon near the clock is always there while SwissTechKnife runs.
+If you'd rather not be asked, turn on **Install updates automatically**. A module is never updated while you have it open or while it is disabled, and SwissTechKnife waits until you aren't using its window before it closes and reopens. A green dot next to a version means it was updated on its own: open the module, or click the version, to see everything that changed since the one you had.
+
+Click the version number next to the title to see what's new in the version you're running, or the arrows button beside it to check for a new SwissTechKnife right away. When there is one, its button takes that place. The icon near the clock is always there while SwissTechKnife runs.
 
 ## Privacy and security
 

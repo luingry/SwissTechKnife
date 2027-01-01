@@ -22,8 +22,9 @@ namespace SwissTechKnife.ViewModels
         private static readonly TimeSpan InstallerGrace = TimeSpan.FromMinutes(10);
         private readonly HostUpdater _updater;
         private readonly string _runningVersion;
+        private readonly SettingsStore _settings;
         private readonly Action<string, NotificationKind> _notify;
-        private readonly Action _exitForUpdate;
+        private readonly Action<bool> _exitForUpdate;
         private HostRelease _release;
         private Uri _catalogSource;
         private string _announcedVersion;
@@ -34,22 +35,19 @@ namespace SwissTechKnife.ViewModels
         private string _busyText;
         private string _error;
 
-        public HostUpdateViewModel(HostUpdater updater, string runningVersion, Action<string, NotificationKind> notify, Action exitForUpdate)
+        public HostUpdateViewModel(HostUpdater updater, string runningVersion, SettingsStore settings, Action<string, NotificationKind> notify, Action<bool> exitForUpdate)
         {
             _updater = updater;
             _runningVersion = runningVersion;
+            _settings = settings;
             _notify = notify;
             _exitForUpdate = exitForUpdate;
             RequestCommand = new RelayCommand(_ => ShowUpdate(), _ => IsAvailable && !_isBusy);
-            ShowCurrentNotesCommand = new RelayCommand(_ => ShowCurrentNotes());
             CancelCommand = new RelayCommand(_ => IsConfirmOpen = false);
-            ConfirmCommand = new AsyncCommand(_ => UpdateAsync(), _ => IsAvailable && !_isBusy, ReportUnexpected);
+            ConfirmCommand = new AsyncCommand(_ => UpdateAsync(automatic: false, mayRestart: null), _ => IsAvailable && !_isBusy, ReportUnexpected);
         }
 
         public ICommand RequestCommand { get; }
-
-        /// <summary>The same popup with the running version's notes only (click on the version number).</summary>
-        public ICommand ShowCurrentNotesCommand { get; }
 
         public ICommand CancelCommand { get; }
 
@@ -100,11 +98,31 @@ namespace SwissTechKnife.ViewModels
             IsConfirmOpen = true;
         }
 
-        private void ShowCurrentNotes()
+        /// <summary>The same popup with the running version's notes only (click on the version number).</summary>
+        public void ShowCurrentNotes()
         {
             SetMode(currentNotes: true);
             IsConfirmOpen = true;
         }
+
+        /// <summary>Updated on its own and not looked at yet: the green dot in the version button.</summary>
+        public bool WasUpdated => AutoUpdate.IsUnseen(_settings.Current.UpdatedFrom, _runningVersion);
+
+        /// <summary>What those updates brought, or null.</summary>
+        public UpdatedNotice UpdatedNotice() => WasUpdated
+            ? new UpdatedNotice(null, "SwissTechKnife", _settings.Current.UpdatedFrom, _runningVersion, _release?.ReleaseNotes)
+            : null;
+
+        public void MarkUpdateSeen()
+        {
+            _settings.Current.UpdatedFrom = null;
+            _settings.Save();
+            OnPropertyChanged(nameof(WasUpdated));
+        }
+
+        /// <summary>The offered version may be installed without asking. One that was tried and is still offered is left to the user.</summary>
+        public bool UpdatesOnItsOwn => _settings.Current.AutoInstallUpdates && IsAvailable
+            && (_settings.Current.AutoUpdateTried == null || VersionText.IsNewer(_release.Version, _settings.Current.AutoUpdateTried));
 
         private void SetMode(bool currentNotes)
         {
@@ -203,6 +221,12 @@ namespace SwissTechKnife.ViewModels
             {
                 case HostUpdateOutcome.Succeeded:
                     Log.Info(Source, $"Updated {pending.FromVersion} → {pending.ToVersion}");
+                    if (pending.Automatic)
+                    {
+                        _settings.Current.UpdatedFrom = AutoUpdate.UpdatedFrom(_settings.Current.UpdatedFrom, pending.FromVersion, automatic: true);
+                        _settings.Save();
+                        OnPropertyChanged(nameof(WasUpdated));
+                    }
                     await Task.Run(() => _updater.Finish(pending, succeeded: true));
                     _notify(Strings.Format("HostUpdated", pending.ToVersion), NotificationKind.Success);
                     break;
@@ -221,14 +245,21 @@ namespace SwissTechKnife.ViewModels
             }
         }
 
-        private async Task UpdateAsync()
+        /// <summary>
+        /// Downloads and installs without asking, which closes the app. Stops before that when <paramref name="mayRestart"/>
+        /// says the user came back meanwhile. False when it failed and is worth another try later.
+        /// </summary>
+        public Task<bool> UpdateAutomaticallyAsync(Func<bool> mayRestart) => UpdateAsync(automatic: true, mayRestart: mayRestart);
+
+        private async Task<bool> UpdateAsync(bool automatic, Func<bool> mayRestart)
         {
             HostRelease release = _release;
-            IsConfirmOpen = false;
-            if (_isCurrentNotes || !HostUpdate.IsOffered(release, _runningVersion))
+            if (_isBusy || !HostUpdate.IsOffered(release, _runningVersion) || (!automatic && _isCurrentNotes))
             {
-                return;
+                IsConfirmOpen = false;
+                return true;
             }
+            IsConfirmOpen = false;
             Error = null;
             Progress = 0;
             BusyText = Strings.Get("DownloadingUpdate");
@@ -243,26 +274,43 @@ namespace SwissTechKnife.ViewModels
                 var progress = new Progress<double>(value => Progress = value);
                 string installer = await _updater.DownloadAsync(release, installerUri, progress, CancellationToken.None);
 
+                if (automatic)
+                {
+                    if (!mayRestart())
+                    {
+                        return true; // The verified download stays for the next time.
+                    }
+                    // Saved first: a version that fails to install must not be tried again at every start.
+                    _settings.Current.AutoUpdateTried = release.Version;
+                    _settings.Save();
+                }
                 Progress = 1;
                 BusyText = Strings.Get("WaitingForPermission");
                 var (result, exitCode) = await _updater.StartInstallerAsync(installer, release, _runningVersion, SingleInstance.MutexName,
-                    Process.GetCurrentProcess().MainModule.FileName, CancellationToken.None);
+                    Process.GetCurrentProcess().MainModule.FileName, CancellationToken.None, automatic);
                 if (result == InstallerStartResult.Exited)
                 {
                     Error = Strings.Format("InstallerCanceled", exitCode);
                     _notify(Strings.Get("HostUpdateCanceledToast"), NotificationKind.Warning);
-                    return;
+                    return true;
                 }
 
                 BusyText = Strings.Get("InstallingHost");
                 exiting = true;
                 Log.Info(Source, "Installer running; exiting for the update to " + release.Version);
-                _exitForUpdate();
+                _exitForUpdate(automatic);
+                return true;
+            }
+            catch (HostUpdateException ex) when (automatic)
+            {
+                Log.Warn(Source, "Automatic update failed: " + ex.Message);
+                return false;
             }
             catch (HostUpdateException ex)
             {
                 Error = ex.Message;
                 _notify(Strings.Get("HostUpdateFailedToast"), NotificationKind.Error);
+                return true;
             }
             finally
             {

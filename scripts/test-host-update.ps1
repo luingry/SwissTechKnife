@@ -6,7 +6,9 @@
       4. starts the old app on an isolated profile (STK_HOME) and clicks the title bar badge > Update
          through UI Automation,
       5. waits for the installer to replace the app and relaunch it, then checks the version, the outcome record
-         and the update log.
+         and the update log,
+      6. goes back to the old version and does it again with "Install updates automatically" on and the window
+         hidden: nobody clicks, and the app must come back hidden, with the update marked as not seen yet.
     powershell -File scripts/test-host-update.ps1          (-Keep leaves the test install and profile for inspection)
 #>
 [CmdletBinding()]
@@ -82,13 +84,6 @@ try {
     $oldSetup = Build-TestInstaller $OldVersion
     $newSetup = Build-TestInstaller $NewVersion
 
-    Step 'Installing the old version'
-    Remove-TestInstall
-    $p = Start-Process $oldSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
-    if ($p.ExitCode -ne 0) { throw "Old installer failed with exit code $($p.ExitCode)." }
-    $installed = (Get-Item $exe).VersionInfo.ProductVersion
-    if (-not $installed.StartsWith($OldVersion)) { throw "Expected $OldVersion installed, found $installed." }
-
     Step 'Writing the test feed'
     if (Test-Path $feed) { Remove-Item -Recurse -Force $feed }
     if (Test-Path $home_) { Remove-Item -Recurse -Force $home_ }
@@ -100,18 +95,34 @@ try {
         -Version $NewVersion -InstallerPath (Join-Path $feed $setupName) -InstallerUrl $setupName `
         -Notes 'Teste de atualizacao automatica.', 'Segunda nota de teste.'
 
-    Step 'Starting the old app on an isolated profile'
     $env:STK_HOME = $home_
     $env:STK_CATALOG = Join-Path $feed 'catalog.json'
-    $old = Start-Process $exe -PassThru
+  foreach ($automatic in $false, $true) {
+    Step 'Installing the old version'
+    Remove-TestInstall
+    $p = Start-Process $oldSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    if ($p.ExitCode -ne 0) { throw "Old installer failed with exit code $($p.ExitCode)." }
+    $installed = (Get-Item $exe).VersionInfo.ProductVersion
+    if (-not $installed.StartsWith($OldVersion)) { throw "Expected $OldVersion installed, found $installed." }
 
-    # By AutomationId: the label follows the UI language.
-    $badge = Wait-Until { Find-Control $old.Id 'HostUpdateBadge' $null } 30 'the update badge'
-    Write-Host 'Update badge shown.'
-    Invoke-Control $badge
-    $confirm = Wait-Until { Find-Control $old.Id 'ConfirmButton' $null } 10 'the confirmation popup'
-    Write-Host 'Confirmation popup shown.'
-    Invoke-Control $confirm
+    Step "Starting the old app on an isolated profile ($(if ($automatic) { 'automatic, hidden' } else { 'by hand' }))"
+    if (Test-Path $home_) { Remove-Item -Recurse -Force $home_ }
+    if ($automatic) {
+        New-Item -ItemType Directory -Force $home_ | Out-Null
+        [IO.File]::WriteAllText((Join-Path $home_ 'settings.json'), '{"hideToTrayOnClose":true,"autoInstallUpdates":true}', (New-Object Text.UTF8Encoding $false))
+        $old = Start-Process $exe -ArgumentList '--startup' -PassThru
+    }
+    else {
+        $old = Start-Process $exe -PassThru
+
+        # By AutomationId: the label follows the UI language.
+        $badge = Wait-Until { Find-Control $old.Id 'HostUpdateBadge' $null } 30 'the update badge'
+        Write-Host 'Update badge shown.'
+        Invoke-Control $badge
+        $confirm = Wait-Until { Find-Control $old.Id 'ConfirmButton' $null } 10 'the confirmation popup'
+        Write-Host 'Confirmation popup shown.'
+        Invoke-Control $confirm
+    }
 
     Step 'Waiting for the update'
     if (-not $old.WaitForExit(120000)) { throw 'The old app did not exit for the update.' }
@@ -134,7 +145,15 @@ try {
         Select-String -Path $setupLog.FullName -Pattern 'released its mutex', 'Relaunched', 'Exit code' | ForEach-Object { Write-Host "   setup: $($_.Line.Trim())" }
     }
     if (Get-ChildItem (Join-Path $home_ 'downloads') -Filter '*.exe') { throw 'The installer should be deleted after a successful update.' }
-    Write-Host "PASS: $OldVersion -> $NewVersion updated, relaunched and reported." -ForegroundColor Green
+    $settings = Get-Content (Join-Path $home_ 'settings.json') -Raw | ConvertFrom-Json
+    if ($automatic) {
+        if ($settings.updatedFrom -ne $OldVersion) { throw "The automatic update should be waiting to be seen, found '$($settings.updatedFrom)'." }
+        $new.Refresh()
+        if ($new.MainWindowHandle -ne [IntPtr]::Zero) { throw 'The app was hidden before the update and came back with a window.' }
+    }
+    elseif ($settings.updatedFrom) { throw 'An update asked for by hand should not be marked as automatic.' }
+    Write-Host "PASS: $OldVersion -> $NewVersion updated $(if ($automatic) { 'on its own' } else { 'by hand' }), relaunched and reported." -ForegroundColor Green
+  }
 }
 finally {
     Remove-Item Env:STK_HOME -ErrorAction SilentlyContinue

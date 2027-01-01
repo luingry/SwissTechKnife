@@ -2,8 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
+using SwissTechKnife.Infrastructure;
 using SwissTechKnife.ViewModels;
 
 namespace SwissTechKnife.Views
@@ -44,21 +43,7 @@ namespace SwissTechKnife.Views
             }
         }
 
-        private void Animate(bool show, Action onDone)
-        {
-            var ease = (IEasingFunction)FindResource(show ? "Ease.Emphasized" : "Ease.Out");
-            Duration duration = show ? (Duration)FindResource("Motion.Slow") : (Duration)FindResource("Motion.Normal");
-            var fade = new DoubleAnimation(show ? 1 : 0, duration) { EasingFunction = ease };
-            if (onDone != null)
-            {
-                fade.Completed += (s, e) => onDone();
-            }
-            Scrim.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, duration));
-            Card.BeginAnimation(OpacityProperty, fade);
-            CardScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(show ? 1 : 0.97, duration) { EasingFunction = ease });
-            CardScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(show ? 1 : 0.97, duration) { EasingFunction = ease });
-            CardMove.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(show ? 0 : 6, duration) { EasingFunction = ease });
-        }
+        private void Animate(bool show, Action onDone) => PopupMotion.Animate(this, Scrim, Card, CardScale, CardMove, show, onDone);
 
         private void OnScrimClick(object sender, MouseButtonEventArgs e) => (DataContext as HostUpdateViewModel)?.CancelCommand.Execute(null);
     }

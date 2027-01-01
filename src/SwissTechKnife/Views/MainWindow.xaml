@@ -31,25 +31,111 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                 <Image Source="{StaticResource Brand.Logo}" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="SwissTechKnife" Style="{StaticResource Text.BodyStrong}" Margin="10,0,0,0" VerticalAlignment="Center" />
-                <Button Style="{StaticResource Button.Ghost}" Content="{Binding HostVersion}" Command="{Binding Settings.HostUpdate.ShowCurrentNotesCommand}"
+                <Button x:Name="HostVersionButton" Command="{Binding OpenHostNotesCommand}"
                         FontSize="{StaticResource FontSize.Caption}" FontWeight="Normal" Padding="6,0" MinHeight="24" Margin="4,1,0,0"
-                        ui:Ui.CornerRadius="{StaticResource Radius.Sm}" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center"
-                        ToolTip="{infra:Loc ReleaseNotesTab}" AutomationProperties.Name="{infra:Loc ReleaseNotesTab}" />
-                <Grid Width="24" Height="24" Margin="2,1,0,0" VerticalAlignment="Center">
-                    <Button Style="{StaticResource Button.Icon.Sm}" ui:Ui.Icon="&#xE72C;" Command="{Binding CheckHostUpdateCommand}"
-                            Width="24" Height="24" FontSize="11" WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="{infra:Loc CheckForUpdates}" AutomationProperties.Name="{infra:Loc CheckForUpdates}" />
-                    <!-- Self-update progress: download fills the ring, then it spins while Windows asks and the installer starts. -->
-                    <infra:ProgressRing Value="{Binding Settings.HostUpdate.Progress, Mode=OneWay}" IsIndeterminate="{Binding Settings.HostUpdate.IsProgressIndeterminate, Mode=OneWay}"
-                                        Stroke="{StaticResource Brush.Accent}" Track="{StaticResource Brush.Accent.Soft}" Thickness="2" Opacity="0">
-                        <infra:ProgressRing.Style>
-                            <Style TargetType="infra:ProgressRing">
+                        ui:Ui.CornerRadius="{StaticResource Radius.Sm}" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                            <Setter Property="ToolTip" Value="{infra:Loc ReleaseNotesTab}" />
+                            <Setter Property="AutomationProperties.Name" Value="{infra:Loc ReleaseNotesTab}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Settings.HostUpdate.WasUpdated}" Value="True">
+                                    <Setter Property="ToolTip" Value="{infra:Loc UpdatedAutomatically}" />
+                                    <Setter Property="AutomationProperties.Name" Value="{infra:Loc UpdatedAutomatically}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding HostVersion}" VerticalAlignment="Center" />
+                        <Ellipse DataContext="{Binding Settings.HostUpdate}" Style="{StaticResource UpdatedDot}" />
+                    </StackPanel>
+                </Button>
+                <!-- One place for both: the check button, or the badge once there is nothing left to look for. -->
+                <Grid VerticalAlignment="Center">
+                    <Grid Width="24" Height="24" Margin="2,1,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Settings.HostUpdate.IsBusy}" Value="True">
+                                    <DataTrigger Binding="{Binding Settings.HostUpdate.ShowBadge}" Value="True">
                                         <DataTrigger.EnterActions>
                                             <BeginStoryboard>
                                                 <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Fast}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                                        <DiscreteObjectKeyFrame KeyTime="0:0:0.12" Value="{x:Static Visibility.Collapsed}" />
+                                                    </ObjectAnimationUsingKeyFrames>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                                        <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                                                    </ObjectAnimationUsingKeyFrames>
                                                     <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Button Style="{StaticResource Button.Icon.Sm}" ui:Ui.Icon="&#xE72C;" Command="{Binding CheckHostUpdateCommand}"
+                                Width="24" Height="24" FontSize="11" WindowChrome.IsHitTestVisibleInChrome="True"
+                                ToolTip="{infra:Loc CheckForUpdates}" AutomationProperties.Name="{infra:Loc CheckForUpdates}" />
+                        <!-- Self-update progress: download fills the ring, then it spins while Windows asks and the installer starts. -->
+                        <infra:ProgressRing Value="{Binding Settings.HostUpdate.Progress, Mode=OneWay}" IsIndeterminate="{Binding Settings.HostUpdate.IsProgressIndeterminate, Mode=OneWay}"
+                                            Stroke="{StaticResource Brush.Accent}" Track="{StaticResource Brush.Accent.Soft}" Thickness="2" Opacity="0">
+                            <infra:ProgressRing.Style>
+                                <Style TargetType="infra:ProgressRing">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Settings.HostUpdate.IsBusy}" Value="True">
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </infra:ProgressRing.Style>
+                        </infra:ProgressRing>
+                    </Grid>
+                    <!-- Newer SwissTechKnife offered: opens the update confirmation. Gone while updating, when the ring shows the progress. -->
+                    <Button x:Name="HostUpdateBadge" Content="{Binding Settings.HostUpdate.BadgeText}" Command="{Binding Settings.HostUpdate.RequestCommand}"
+                            ui:Ui.Icon="&#xE895;" ui:Ui.CornerRadius="{StaticResource Radius.Pill}" FontSize="{StaticResource FontSize.Caption}"
+                            Padding="10,0" MinHeight="24" Margin="6,1,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{infra:Loc HostUpdateAvailable}" AutomationProperties.Name="{infra:Loc HostUpdateAvailable}">
+                        <Button.RenderTransform>
+                            <TranslateTransform X="-6" />
+                        </Button.RenderTransform>
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                                <Setter Property="Background" Value="{StaticResource Brush.Success.Soft}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="Opacity" Value="0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Settings.HostUpdate.ShowBadge}" Value="True">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                                        <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                                                    </ObjectAnimationUsingKeyFrames>
+                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Emphasized}" />
                                                 </Storyboard>
                                             </BeginStoryboard>
                                         </DataTrigger.EnterActions>
@@ -57,58 +143,19 @@
                                             <BeginStoryboard>
                                                 <Storyboard>
                                                     <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="-6" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                                        <DiscreteObjectKeyFrame KeyTime="0:0:0.2" Value="{x:Static Visibility.Collapsed}" />
+                                                    </ObjectAnimationUsingKeyFrames>
                                                 </Storyboard>
                                             </BeginStoryboard>
                                         </DataTrigger.ExitActions>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </infra:ProgressRing.Style>
-                    </infra:ProgressRing>
+                        </Button.Style>
+                    </Button>
                 </Grid>
-                <!-- Newer SwissTechKnife offered: opens the update confirmation. Gone while updating, when the ring shows the progress. -->
-                <Button x:Name="HostUpdateBadge" Content="{Binding Settings.HostUpdate.BadgeText}" Command="{Binding Settings.HostUpdate.RequestCommand}"
-                        ui:Ui.Icon="&#xE895;" ui:Ui.CornerRadius="{StaticResource Radius.Pill}" FontSize="{StaticResource FontSize.Caption}"
-                        Padding="10,0" MinHeight="24" Margin="6,1,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"
-                        ToolTip="{infra:Loc HostUpdateAvailable}" AutomationProperties.Name="{infra:Loc HostUpdateAvailable}">
-                    <Button.RenderTransform>
-                        <TranslateTransform X="-6" />
-                    </Button.RenderTransform>
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
-                            <Setter Property="Background" Value="{StaticResource Brush.Success.Soft}" />
-                            <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Setter Property="Opacity" Value="0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Settings.HostUpdate.ShowBadge}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Out}" />
-                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Emphasized}" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                    <DataTrigger.ExitActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
-                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="-6" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:0.2" Value="{x:Static Visibility.Collapsed}" />
-                                                </ObjectAnimationUsingKeyFrames>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.ExitActions>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button x:Name="MinimizeButton" Style="{StaticResource Button.Caption}" ui:Ui.Icon="&#xE921;" Click="OnMinimize" ToolTip="{infra:Loc Minimize}" />
@@ -171,9 +218,16 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <ContentControl Style="{StaticResource IconTile}" Width="26" Height="26" Padding="5" ui:Ui.CornerRadius="7" />
-                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Name, Mode=OneWay}" /> <Run Text="{Binding VersionText, Mode=OneWay}" FontSize="{StaticResource FontSize.Caption}" Foreground="{StaticResource Brush.Text.Tertiary}" />
-                                    </TextBlock>
+                                    <Grid Grid.Column="1" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Name, Mode=OneWay}" /> <Run Text="{Binding VersionText, Mode=OneWay}" FontSize="{StaticResource FontSize.Caption}" Foreground="{StaticResource Brush.Text.Tertiary}" />
+                                        </TextBlock>
+                                        <Ellipse Grid.Column="1" Style="{StaticResource UpdatedDot}" />
+                                    </Grid>
                                     <Button Grid.Column="2" Style="{StaticResource Button.Icon.Sm}" ui:Ui.Icon="&#xE72C;" FontSize="12" Width="24" Height="24"
                                             Foreground="{StaticResource Brush.Success}" Margin="6,0,-4,0" VerticalAlignment="Center"
                                             ToolTip="{Binding UpdateText}" AutomationProperties.Name="{infra:Loc Update}"
@@ -259,6 +313,9 @@
 
             <!-- SwissTechKnife update confirmation (from the title bar badge or Settings) -->
             <views:HostUpdateDialog x:Name="HostDialog" Grid.ColumnSpan="2" DataContext="{Binding Settings.HostUpdate}" />
+
+            <!-- What an automatic update brought (opening the module, or clicking a version with the green dot) -->
+            <views:UpdatedDialog x:Name="UpdatedDialog" Grid.ColumnSpan="2" />
         </Grid>
 
         <!-- Toasts -->

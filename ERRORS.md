@@ -154,3 +154,9 @@
 - Cause: the installer only waited for the app's mutex plus a fixed 1 s. The mutex is released in `OnExit`, but the process lives on a little longer (modules and the runtime tearing down). Restart Manager cannot close a process with no window, and with `/SUPPRESSMSGBOXES` the Abort/Retry/Ignore prompt defaults to Abort.
 - Solution: `PrepareToInstall` in `installer/SwissTechKnife.iss` (it runs before Restart Manager) waits up to 30 s until `{app}\SwissTechKnife.exe` can be opened for writing, which means no process maps it any more. The app-side 15 s exit watchdog covers a process that never ends.
 - Prevention: the installer that runs is the new version's, so installer-side waits fix updates from any older version. Never rely on a fixed sleep for "the process is gone".
+
+## 2027-01-01 — Window position forgotten after exiting while hidden
+- Symptom: `settings.json` had `"left": NaN, "top": NaN` and the window opened at the default place again.
+- Cause: started in the notification area, the window is never shown, so `Left`/`Top` are still NaN when it closes, and `OnClosing` saved them over the good placement. Rare before; an automatic update of a hidden app does it every time.
+- Solution: `MainWindow.OnClosing` keeps the saved placement when the window has no position.
+- Prevention: a window that was never shown has no bounds; check before saving them.

@@ -38,6 +38,9 @@ namespace SwissTechKnife.Tests
             Run("An update of a disabled module is settled when it is enabled", UpdateSettledLater);
             Run("A failed update that loads from files goes back with a restart", UpdateGoesBackAfterRestart);
             Run("A version that failed is not reinstalled automatically", FailedVersionNotRepaired);
+            Run("Updates install on their own only where the user allowed it", AutoUpdateRules);
+            Run("Automatic updates are remembered as one until the user looks at them", AutoUpdateUnseen);
+            Run("An automatic update that does not start leaves nothing to show and is not tried again", AutoUpdateGoesBack);
             Run("A repaired module keeps its files after it starts", RepairKeepsFiles);
             Run("Going back needs the files of the version before", GoBackNeedsFiles);
             Run("The folder of an installed version is never deleted", InstalledFolderNotDeleted);
@@ -389,6 +392,75 @@ namespace SwissTechKnife.Tests
             }
         }
 
+        private static void AutoUpdateRules()
+        {
+            InstalledModule Module(bool enabled = true, bool? own = null, string failed = null) =>
+                new InstalledModule { Id = "demo", Version = "1.0.0", Enabled = enabled, AutoUpdate = own, FailedVersion = failed };
+            Assert(AutoUpdate.Allows(Module(), "1.1.0", true) && !AutoUpdate.Allows(Module(), "1.1.0", false), "follows the SwissTechKnife setting");
+            Assert(AutoUpdate.Allows(Module(own: true), "1.1.0", false) && !AutoUpdate.Allows(Module(own: false), "1.1.0", true), "its own switch wins");
+            Assert(!AutoUpdate.Allows(Module(enabled: false, own: true), "1.1.0", true), "never while disabled");
+            Assert(!AutoUpdate.Allows(Module(), "1.0.0", true) && !AutoUpdate.Allows(null, "1.1.0", true), "only a newer version of an installed module");
+            Assert(!AutoUpdate.Allows(Module(failed: "1.1.0"), "1.1.0", true) && AutoUpdate.Allows(Module(failed: "1.1.0"), "1.1.1", true), "not the version that failed");
+            Assert(AutoUpdate.IsUnseen("1.0.0", "1.1.0") && !AutoUpdate.IsUnseen(null, "1.1.0") && !AutoUpdate.IsUnseen("1.1.0", "1.0.0"), "nothing to show after going back to an older version");
+
+            using (var host = new ModuleHost())
+            {
+                bool setting = true;
+                host.Manager.AutoUpdateDefault = () => setting;
+                host.Publish("1.0.0");
+                host.Install();
+                host.Manager.SetAutoUpdate(host.Item, false);
+                Assert(host.State.Find("demo").AutoUpdate == false, "turned off for this module");
+                host.Manager.SetAutoUpdate(host.Item, true);
+                Assert(host.State.Find("demo").AutoUpdate == null, "on again: follows the setting");
+                setting = false;
+                host.Manager.SetAutoUpdate(host.Item, true);
+                host.Publish("1.1.0");
+                host.Install();
+                var reloaded = new StateStore(host.Paths);
+                reloaded.Load();
+                Assert(reloaded.Find("demo").AutoUpdate == true, "the switch survives an update and a restart");
+            }
+        }
+
+        private static void AutoUpdateUnseen()
+        {
+            using (var host = new ModuleHost())
+            {
+                host.Publish("1.0.0");
+                host.Install();
+                host.Publish("1.1.0");
+                host.Install();
+                Assert(!host.Item.WasUpdated, "an update the user asked for has nothing to show");
+                host.Publish("1.2.0");
+                Assert(host.Install(automatic: true) && host.Item.WasUpdated, "the dot is there");
+                host.Publish("1.3.0");
+                host.Install(automatic: true);
+                host.Restart();
+                UpdatedNotice notice = host.Item.UpdatedNotice();
+                Assert(notice.FromText == "v1.1.0" && notice.ToText == "v1.3.0", "from the version the user last knew, also after a restart");
+                Assert(string.Join(",", notice.Notes.Select(n => n.VersionText)) == "v1.3.0,v1.2.0", "everything since then, newest first");
+                host.Manager.MarkUpdateSeen(host.Item);
+                Assert(!host.Item.WasUpdated && host.Item.UpdatedNotice() == null, "gone once seen");
+                host.Restart();
+                Assert(!host.Item.WasUpdated, "for good");
+            }
+        }
+
+        private static void AutoUpdateGoesBack()
+        {
+            using (var host = new ModuleHost())
+            {
+                host.Manager.AutoUpdateDefault = () => true;
+                host.Publish("1.0.0");
+                host.Install();
+                host.Publish("1.1.0", fails: true);
+                Assert(host.Item.UpdatesOnItsOwn, "allowed");
+                Assert(!host.Install(automatic: true) && host.Item.Installed.Version == "1.0.0", "back");
+                Assert(!host.Item.WasUpdated && !host.Item.UpdatesOnItsOwn && host.Item.HasUpdate, "only the user can try that version again");
+            }
+        }
+
         private static void RepairKeepsFiles()
         {
             foreach (bool wholeFolder in new[] { true, false })
@@ -502,6 +574,7 @@ namespace SwissTechKnife.Tests
         {
             private readonly Sandbox _sandbox = new Sandbox();
             private readonly string _feed;
+            private readonly List<ReleaseNote> _notes = new List<ReleaseNote>();
 
             public ModuleHost()
             {
@@ -558,13 +631,15 @@ namespace SwissTechKnife.Tests
                 }
                 CatalogEntry entry = Entry("demo", zip);
                 entry.Version = version;
+                _notes.Add(new ReleaseNote { Version = version, Notes = new List<string> { "Change " + version } });
+                entry.ReleaseNotes = _notes;
                 Json.WriteFileAtomic(Path.Combine(_feed, "catalog.json"), new Catalog { Schema = 1, Modules = new List<CatalogEntry> { entry } });
                 Refresh();
             }
 
             private void Refresh() => Manager.RefreshCatalogAsync(new Uri(Path.Combine(_feed, "catalog.json")), true, CancellationToken.None).GetAwaiter().GetResult();
 
-            public bool Install() => Manager.InstallAsync(Item).GetAwaiter().GetResult();
+            public bool Install(bool automatic = false) => Manager.InstallAsync(Item, automatic).GetAwaiter().GetResult();
 
             public string Starts() => File.ReadAllText(Path.Combine(Paths.ModuleData("demo"), "starts.txt")).Trim().Replace(' ', ',');
 

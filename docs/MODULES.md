@@ -128,6 +128,7 @@ Only the **3 most recent releases** stay available on GitHub, in this repository
 ## 5. Rules
 
 - Use only design-system keys (`docs/DESIGN_SYSTEM.md`); no native-looking controls, no hard-coded colors.
+- Updates can install on their own, at any moment the module's page is not open, even while it works in the background: save state as it changes and make `Dispose` safe halfway through a job.
 - The module shares the host process: never block the UI thread, never call `Environment.Exit`, catch your own background exceptions, release hooks/handles in `Stop`/`Dispose`. `Dispose` must leave nothing running (timers, threads, windows, static event handlers, child processes): an update disposes the instance and starts the new version in the same process.
 - An exception that escapes on a background thread, or a native crash, ends the host. After three of those within a minute of starting, the next start turns off the module they point to (its settings are kept) and tells the user.
 - Do not bundle another copy of the SDK or of WPF/.NET assemblies.

@@ -62,6 +62,12 @@ namespace SwissTechKnife.Modules
         /// <summary>Set by the shell, for every item: <see cref="ModuleItem.ChecksRightAway"/>.</summary>
         public Func<bool> ChecksRightAway { get; set; }
 
+        /// <summary>Set by the shell: the SwissTechKnife setting, for modules whose own switch was not touched.</summary>
+        public Func<bool> AutoUpdateDefault { get; set; }
+
+        /// <summary>Assigned to every item: the module's own "install updates automatically" switch.</summary>
+        public Action<ModuleItem, bool> AutoUpdateHandler { get; set; }
+
         public ModuleItem Find(string id) => Items.FirstOrDefault(i => i.Id == id);
 
         /// <summary>Shows installed modules immediately (works offline, before the catalog arrives).</summary>
@@ -188,7 +194,8 @@ namespace SwissTechKnife.Modules
         /// Installs, or updates to the catalog version. The replaced version stays on disk until the new one has started;
         /// if it does not start, <see cref="WentBack"/> is raised instead. True when the catalog version is in place.
         /// </summary>
-        public async Task<bool> InstallAsync(ModuleItem item)
+        /// <param name="automatic">Nobody asked for it, so the user is shown later what changed.</param>
+        public async Task<bool> InstallAsync(ModuleItem item, bool automatic = false)
         {
             CatalogEntry entry = item.CatalogEntry;
             if (entry == null || !entry.IsAvailable || item.NeedsNewerHost || item.IsBusy || LastCatalog == null)
@@ -220,6 +227,8 @@ namespace SwissTechKnife.Modules
                     installed.Previous = IsSameFolder(working, installed) ? null : working;
                     installed.Enabled = previous.Enabled;
                     installed.ShowTrayIcon = previous.ShowTrayIcon;
+                    installed.AutoUpdate = previous.AutoUpdate;
+                    installed.UpdatedFrom = AutoUpdate.UpdatedFrom(previous.UpdatedFrom, previous.Version, automatic);
                 }
                 else
                 {
@@ -369,6 +378,26 @@ namespace SwissTechKnife.Modules
             RaiseChanged();
         }
 
+        /// <summary>Back to what SwissTechKnife does means following its setting again.</summary>
+        public void SetAutoUpdate(ModuleItem item, bool on)
+        {
+            if (!item.IsInstalled)
+            {
+                return;
+            }
+            _state.SetAutoUpdate(item.Id, on == (AutoUpdateDefault?.Invoke() == true) ? (bool?)null : on);
+            item.Installed = _state.Find(item.Id);
+        }
+
+        /// <summary>The user looked at what the automatic updates of this module brought.</summary>
+        public void MarkUpdateSeen(ModuleItem item)
+        {
+            if (item.IsInstalled && TrySaveState(() => _state.MarkUpdateSeen(item.Id)))
+            {
+                item.Installed = _state.Find(item.Id);
+            }
+        }
+
         /// <summary>
         /// Creates the module instance if needed; failures are recorded on the item, never thrown. The first start after an
         /// update settles it: the replaced version is deleted, or put back and started if the new one fails.
@@ -488,7 +517,7 @@ namespace SwissTechKnife.Modules
             ModuleItem item = Find(id);
             if (item == null)
             {
-                item = new ModuleItem(id) { ToggleHandler = ToggleHandler, TrayIconHandler = SetTrayIcon, ChecksRightAway = ChecksRightAway };
+                item = new ModuleItem(id) { ToggleHandler = ToggleHandler, TrayIconHandler = SetTrayIcon, ChecksRightAway = ChecksRightAway, AutoUpdateHandler = AutoUpdateHandler, AutoUpdateDefault = AutoUpdateDefault };
                 Items.Add(item);
             }
             return item;
