@@ -141,6 +141,21 @@ namespace SwissTechKnife.ViewModels
             }
         }
 
+        /// <summary>SwissTechKnife and every enabled module whose own switch was not changed.</summary>
+        public bool AutoInstallUpdates
+        {
+            get => _settings.Current.AutoInstallUpdates;
+            set
+            {
+                if (value != _settings.Current.AutoInstallUpdates)
+                {
+                    _settings.Current.AutoInstallUpdates = value;
+                    OnPropertyChanged();
+                    AfterAnimation.Run(_settings.Save);
+                }
+            }
+        }
+
         public bool ChecksRightAway => UpdateFrequency == UpdateSchedule.Frequent;
 
         /// <summary>Reads the Run value each time, so changes made outside the app show correctly.</summary>

@@ -65,6 +65,10 @@ namespace SwissTechKnife.Core
 
         [DataMember(Name = "startedUtc", Order = 5)]
         public string StartedUtc { get; set; }
+
+        /// <summary>Installed on its own, not asked for by the user.</summary>
+        [DataMember(Name = "automatic", Order = 6, EmitDefaultValue = false)]
+        public bool Automatic { get; set; }
     }
 
     /// <summary>One module as advertised by the catalog.</summary>
@@ -237,6 +241,14 @@ namespace SwissTechKnife.Core
         /// <summary>An update that did not start on this PC and was undone: never installed again automatically.</summary>
         [DataMember(Name = "failedVersion", Order = 9, EmitDefaultValue = false)]
         public string FailedVersion { get; set; }
+
+        /// <summary>The module's own "install updates automatically" switch; null follows the SwissTechKnife setting.</summary>
+        [DataMember(Name = "autoUpdate", Order = 10, EmitDefaultValue = false)]
+        public bool? AutoUpdate { get; set; }
+
+        /// <summary>The version before the automatic updates the user has not looked at yet; null when there are none.</summary>
+        [DataMember(Name = "updatedFrom", Order = 11, EmitDefaultValue = false)]
+        public string UpdatedFrom { get; set; }
     }
 
     [DataContract]
@@ -285,6 +297,22 @@ namespace SwissTechKnife.Core
         /// <summary>Module icons stay out of the notification area; the host icon's menu lists the modules instead.</summary>
         [DataMember(Name = "hideModuleTrayIcons", Order = 7, EmitDefaultValue = false)]
         public bool HideModuleTrayIcons { get; set; }
+
+        /// <summary>New versions of SwissTechKnife and of its enabled modules are installed without asking.</summary>
+        [DataMember(Name = "autoInstallUpdates", Order = 8, EmitDefaultValue = false)]
+        public bool AutoInstallUpdates { get; set; }
+
+        /// <summary>The SwissTechKnife version last installed on its own: if it did not work out, only the user tries it again.</summary>
+        [DataMember(Name = "autoUpdateTried", Order = 9, EmitDefaultValue = false)]
+        public string AutoUpdateTried { get; set; }
+
+        /// <summary>The SwissTechKnife version before the automatic updates the user has not looked at yet.</summary>
+        [DataMember(Name = "updatedFrom", Order = 10, EmitDefaultValue = false)]
+        public string UpdatedFrom { get; set; }
+
+        /// <summary>How the window comes back after the update that is running: "hidden", "minimized", "inactive" or null (in front).</summary>
+        [DataMember(Name = "reopenAs", Order = 11, EmitDefaultValue = false)]
+        public string ReopenAs { get; set; }
     }
 
     [DataContract]

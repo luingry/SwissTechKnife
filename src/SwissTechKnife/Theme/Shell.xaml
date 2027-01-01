@@ -418,6 +418,42 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Updated on its own and not looked at yet. Next to the version, inside its button.
+         DataContext: anything with WasUpdated (ModuleItem, HostUpdateViewModel). -->
+    <Style x:Key="UpdatedDot" TargetType="Ellipse">
+        <Setter Property="Width" Value="6" />
+        <Setter Property="Height" Value="6" />
+        <Setter Property="Margin" Value="6,1,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Opacity" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding WasUpdated}" Value="True">
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                            </ObjectAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Motion.Slow}" EasingFunction="{StaticResource Ease.Out}" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Motion.Normal}" EasingFunction="{StaticResource Ease.Out}" />
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                <DiscreteObjectKeyFrame KeyTime="0:0:0.2" Value="{x:Static Visibility.Collapsed}" />
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.ExitActions>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Per-module "Check for updates": same button and progress ring as the title bar's, for one installed module.
          Green when it has an update. With updates looked for right away, it is only there for that (ShowUpdateButton).
          DataContext: ModuleItem; the command lives on the window's ShellViewModel. -->
@@ -498,14 +534,31 @@
         </Grid>
     </DataTemplate>
 
-    <!-- Module version line: the version opens the release notes (like the title bar's), then the update button.
+    <!-- Module version line: the version opens the release notes (like the title bar's), or what an automatic update
+         brought while the green dot is there; then the update button.
          Use with ContentControl Content="{Binding}"; the ghost button's padding is pulled back so the text keeps its column. -->
     <DataTemplate x:Key="ModuleVersionBar" DataType="{x:Type vm:ModuleItem}">
         <StackPanel Orientation="Horizontal" Margin="-6,-4,0,-4">
-            <Button Style="{StaticResource Button.Ghost}" Content="{Binding VersionText}"
-                    Command="{Binding DataContext.OpenNotesCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+            <Button Command="{Binding DataContext.OpenNotesCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                     FontSize="{StaticResource FontSize.Caption}" FontWeight="Normal" Padding="6,0" MinHeight="24" VerticalAlignment="Center"
-                    ui:Ui.CornerRadius="{StaticResource Radius.Sm}" ToolTip="{infra:Loc ReleaseNotesTab}" AutomationProperties.Name="{infra:Loc ReleaseNotesTab}" />
+                    ui:Ui.CornerRadius="{StaticResource Radius.Sm}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+                        <Setter Property="ToolTip" Value="{infra:Loc ReleaseNotesTab}" />
+                        <Setter Property="AutomationProperties.Name" Value="{infra:Loc ReleaseNotesTab}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding WasUpdated}" Value="True">
+                                <Setter Property="ToolTip" Value="{infra:Loc UpdatedAutomatically}" />
+                                <Setter Property="AutomationProperties.Name" Value="{infra:Loc UpdatedAutomatically}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding VersionText}" VerticalAlignment="Center" />
+                    <Ellipse Style="{StaticResource UpdatedDot}" />
+                </StackPanel>
+            </Button>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModuleUpdateButton}" Focusable="False" VerticalAlignment="Center" />
         </StackPanel>
     </DataTemplate>

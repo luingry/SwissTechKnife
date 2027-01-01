@@ -73,15 +73,27 @@ namespace SwissTechKnife.ViewModels
         private string _sidebarSignature;
         private readonly StartGuard _guard;
         private ModuleItem _turnedOff;
+        /// <summary>The window counts as not in use this long after the user turned to another one.</summary>
+        private static readonly TimeSpan InactiveLimit = TimeSpan.FromMinutes(5);
+        private static readonly TimeSpan AutoInstallRetry = TimeSpan.FromMinutes(30);
+        private readonly Dictionary<string, DateTime> _autoInstallNotBefore = new Dictionary<string, DateTime>();
+        private bool _isAutoInstalling;
+        private bool _windowShown;
+        private DateTime? _inactiveSinceUtc;
+        private UpdatedNotice _updated;
 
-        public ShellViewModel(ModuleManager manager, Func<Uri> catalogUri, Action restart, string hostVersion, SettingsStore settings, string exePath, Action<bool> applyTray, HostUpdater hostUpdater, Action exitForUpdate, StartGuard guard)
+        public ShellViewModel(ModuleManager manager, Func<Uri> catalogUri, Action restart, string hostVersion, SettingsStore settings, string exePath, Action<bool> applyTray, HostUpdater hostUpdater, Action<bool> exitForUpdate, StartGuard guard)
         {
             _guard = guard;
             _settings = settings;
-            var hostUpdate = new HostUpdateViewModel(hostUpdater, hostVersion, Notify, exitForUpdate);
+            var hostUpdate = new HostUpdateViewModel(hostUpdater, hostVersion, settings, Notify, exitForUpdate);
             Settings = new SettingsViewModel(settings, exePath, applyTray, () => ReloadCatalogAsync(force: true, announce: true), Notify, hostUpdate);
             // A regular look at the schedule; the check itself only runs when the chosen frequency is due.
-            _updateTimer = new DispatcherTimer(UpdateSchedule.FrequentInterval, DispatcherPriority.Background, async (s, e) => await CheckIfNeededAsync(), Dispatcher.CurrentDispatcher);
+            _updateTimer = new DispatcherTimer(UpdateSchedule.FrequentInterval, DispatcherPriority.Background, async (s, e) =>
+            {
+                await CheckIfNeededAsync();
+                await AutoInstallAsync(); // What had to wait for the user to be done with it.
+            }, Dispatcher.CurrentDispatcher);
             Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
             _listener = new UpdateListener(UpdateListener.DefaultEndpoint, commit => dispatcher.BeginInvoke(new Action(() => OnCatalogAnnounced(commit)), DispatcherPriority.Background));
             Settings.PropertyChanged += (s, e) =>
@@ -93,6 +105,14 @@ namespace SwissTechKnife.ViewModels
                     {
                         item.RefreshUpdateButton();
                     }
+                }
+                else if (e.PropertyName == nameof(SettingsViewModel.AutoInstallUpdates))
+                {
+                    foreach (ModuleItem item in _manager.Items)
+                    {
+                        item.RefreshInstallsUpdates();
+                    }
+                    AfterAnimation.Run(() => _ = AutoInstallAsync());
                 }
             };
             _manager = manager;
@@ -114,6 +134,12 @@ namespace SwissTechKnife.ViewModels
             manager.WentBack += message => Notify(message, NotificationKind.Error);
             manager.ToggleHandler = SetEnabled;
             manager.ChecksRightAway = () => Settings.ChecksRightAway;
+            manager.AutoUpdateDefault = () => Settings.AutoInstallUpdates;
+            manager.AutoUpdateHandler = (item, on) =>
+            {
+                _manager.SetAutoUpdate(item, on);
+                _ = AutoInstallAsync();
+            };
             manager.Reloading += OnModuleReloading;
             manager.Reloaded += OnModuleReloaded;
 
@@ -122,7 +148,9 @@ namespace SwissTechKnife.ViewModels
             ShowTabCommand = new RelayCommand(p => { Tab = (StoreTab)p; ShowStore(); });
             OpenDetailsCommand = new RelayCommand(p => SelectedModule = p as ModuleItem, p => p is ModuleItem);
             OpenCardCommand = new RelayCommand(p => OpenCard((ModuleItem)p), p => p is ModuleItem);
-            OpenNotesCommand = new RelayCommand(p => { SelectedModule = (ModuleItem)p; IsNotesTab = true; }, p => p is ModuleItem);
+            OpenNotesCommand = new RelayCommand(p => OpenNotes((ModuleItem)p), p => p is ModuleItem);
+            OpenHostNotesCommand = new RelayCommand(_ => OpenHostNotes());
+            CloseUpdatedCommand = new RelayCommand(_ => Updated = null);
             OpenModuleSettingsCommand = new RelayCommand(p => { SelectedModule = (ModuleItem)p; IsSettingsTab = true; }, p => p is ModuleItem m && m.HasSettings);
             CloseDetailsCommand = new RelayCommand(_ => SelectedModule = null);
             InstallCommand = new AsyncCommand(p => InstallAsync((ModuleItem)p), p => p is ModuleItem m && !m.IsBusy && (m.CanInstall || m.HasUpdate), ex => ReportError(ex));
@@ -172,8 +200,12 @@ namespace SwissTechKnife.ViewModels
         /// <summary>Click on a store card: an enabled module opens, as from the sidebar; any other one shows its details.</summary>
         public ICommand OpenCardCommand { get; }
 
-        /// <summary>Version link: the details dialog on its Release notes tab (Description when there are none).</summary>
+        /// <summary>Version link: what an automatic update brought, else the details dialog on its Release notes tab (Description when there are none).</summary>
         public ICommand OpenNotesCommand { get; }
+
+        /// <summary>Title-bar version: what an automatic update brought, else the running version's notes.</summary>
+        public ICommand OpenHostNotesCommand { get; }
+        public ICommand CloseUpdatedCommand { get; }
 
         /// <summary>Module page gear: the details dialog on its Settings tab.</summary>
         public ICommand OpenModuleSettingsCommand { get; }
@@ -398,6 +430,7 @@ namespace SwissTechKnife.ViewModels
                 if (value && _selectedModule?.HasReleaseNotes == true)
                 {
                     DialogTab = DialogTab.Notes;
+                    MarkSeen(_selectedModule);
                 }
             }
         }
@@ -430,10 +463,29 @@ namespace SwissTechKnife.ViewModels
 
         public bool IsUpdateConfirmOpen => _pendingUpdate != null;
 
-        /// <summary>Closes the topmost overlay (Esc): the update confirmation first, then the dialog.</summary>
+        /// <summary>Popup over everything else: what an automatic update brought. Null = closed.</summary>
+        public UpdatedNotice Updated
+        {
+            get => _updated;
+            private set
+            {
+                if (Set(ref _updated, value))
+                {
+                    OnPropertyChanged(nameof(IsUpdatedOpen));
+                }
+            }
+        }
+
+        public bool IsUpdatedOpen => _updated != null;
+
+        /// <summary>Closes the topmost overlay (Esc): what was updated, the update confirmation, then the dialog.</summary>
         public void CloseTopOverlay()
         {
-            if (IsUpdateConfirmOpen)
+            if (IsUpdatedOpen)
+            {
+                Updated = null;
+            }
+            else if (IsUpdateConfirmOpen)
             {
                 PendingUpdate = null;
             }
@@ -558,7 +610,7 @@ namespace SwissTechKnife.ViewModels
             HostSettings settings = _settings.Current;
             Uri uri = _catalogUri();
             bool live = force || uri.IsFile || UpdateSchedule.IsDue(settings.UpdateFrequency, settings.LastUpdateCheckUtc, DateTime.UtcNow);
-            int updatesBefore = UpdateCount;
+            int updatesBefore = AnnouncedUpdates;
             HashSet<string> offeredBefore = OfferedModules();
             // Checks count from when they start, so the next timer tick finds the schedule due.
             DateTime startedUtc = DateTime.UtcNow;
@@ -601,22 +653,30 @@ namespace SwissTechKnife.ViewModels
             {
                 Settings.HostUpdate.ShowUpdate();
             }
-            else if (hostOffered || (announce && force && Settings.HostUpdate.IsAvailable))
+            else if ((hostOffered && !Settings.HostUpdate.UpdatesOnItsOwn) || (announce && force && Settings.HostUpdate.IsAvailable))
             {
                 // The first check that finds a new SwissTechKnife says so, startup included; "Check now" repeats it.
                 NotifyHostUpdate();
             }
             if (announce && result.Error == null)
             {
-                if (!AnnounceModules(updatesBefore, offeredBefore) && force && !Settings.HostUpdate.IsAvailable)
+                if (!AnnounceModules(updatesBefore, offeredBefore) && force)
                 {
-                    Notify(Strings.Get("AllUpToDate"), NotificationKind.Info);
+                    if (UpdateCount > 0)
+                    {
+                        NotifyModuleUpdates(UpdateCount);
+                    }
+                    else if (!Settings.HostUpdate.IsAvailable)
+                    {
+                        Notify(Strings.Get("AllUpToDate"), NotificationKind.Info);
+                    }
                 }
             }
             else if (announce && force)
             {
                 Notify(Strings.Get("UpdateCheckFailed"), NotificationKind.Warning);
             }
+            _ = AutoInstallAsync();
             if (_announced)
             {
                 await CheckIfNeededAsync(); // It arrived while this load ran.
@@ -673,7 +733,7 @@ namespace SwissTechKnife.ViewModels
         /// </summary>
         private async Task<bool> CheckInBackgroundAsync()
         {
-            int updatesBefore = UpdateCount;
+            int updatesBefore = AnnouncedUpdates;
             HashSet<string> offeredBefore = OfferedModules();
             DateTime startedUtc = DateTime.UtcNow;
             _updateTimer.Stop();
@@ -693,11 +753,12 @@ namespace SwissTechKnife.ViewModels
                     return true; // A check the user started meanwhile reports for both.
                 }
                 CatalogState = CatalogState.Ready;
-                if (await ApplyLoadedCatalogAsync())
+                if (await ApplyLoadedCatalogAsync() && !Settings.HostUpdate.UpdatesOnItsOwn)
                 {
                     NotifyHostUpdate();
                 }
                 AnnounceModules(updatesBefore, offeredBefore);
+                _ = AutoInstallAsync();
                 return true;
             }
             catch (Exception ex)
@@ -727,14 +788,20 @@ namespace SwissTechKnife.ViewModels
 
         private void NotifyHostUpdate() => Notify(Strings.Format("HostUpdateToast", Settings.HostUpdate.LatestVersionText), NotificationKind.Success);
 
+        /// <summary>Updates waiting for the user. The ones that install on their own are told by the green dot instead.</summary>
+        private int AnnouncedUpdates => _manager.Items.Count(i => i.HasUpdate && !i.UpdatesOnItsOwn);
+
+        private void NotifyModuleUpdates(int updates) =>
+            Notify(updates == 1 ? Strings.Get("ModuleUpdatesOne") : Strings.Format("ModuleUpdatesMany", updates), NotificationKind.Success);
+
         /// <summary>Says which modules are new or have a newer version since before the check. False when none are.</summary>
         private bool AnnounceModules(int updatesBefore, HashSet<string> offeredBefore)
         {
-            int updates = UpdateCount;
+            int updates = AnnouncedUpdates;
             bool newUpdates = updates > updatesBefore;
             if (newUpdates)
             {
-                Notify(updates == 1 ? Strings.Get("ModuleUpdatesOne") : Strings.Format("ModuleUpdatesMany", updates), NotificationKind.Success);
+                NotifyModuleUpdates(updates);
             }
             List<ModuleItem> added = offeredBefore == null
                 ? new List<ModuleItem>()
@@ -762,6 +829,117 @@ namespace SwissTechKnife.ViewModels
             return Settings.HostUpdate.SetRelease(catalog.Catalog.Host, catalog.Source);
         }
 
+        /// <summary>Told by the window. Hidden, minimized or left alone for a while, nothing on it is being used.</summary>
+        public void WindowChanged(bool shown, bool active)
+        {
+            _windowShown = shown;
+            _inactiveSinceUtc = active ? (DateTime?)null : _inactiveSinceUtc ?? DateTime.UtcNow;
+            if (shown && active && IsModulePageActive && _currentModule != null)
+            {
+                ShowUpdated(_currentModule); // Updated behind its own page while the window was away.
+            }
+        }
+
+        private bool IsWindowInUse => _windowShown && (_inactiveSinceUtc == null || DateTime.UtcNow - _inactiveSinceUtc.Value < InactiveLimit);
+
+        /// <summary>Its page or its details are what the user is looking at.</summary>
+        private bool IsInUse(ModuleItem item) =>
+            IsWindowInUse && (ReferenceEquals(item, _selectedModule) || (IsModulePageActive && ReferenceEquals(item, _currentModule)));
+
+        /// <summary>
+        /// Installs, without asking, the updates the user allowed: the modules one by one and SwissTechKnife last, which
+        /// restarts the app. What is being used waits for the next timer tick; a failure waits longer.
+        /// </summary>
+        private async Task AutoInstallAsync()
+        {
+            if (_isAutoInstalling)
+            {
+                return;
+            }
+            _isAutoInstalling = true;
+            try
+            {
+                foreach (ModuleItem item in _manager.Items.Where(i => i.UpdatesOnItsOwn).ToList())
+                {
+                    // Asked again for each one: things change while the others install.
+                    if (_manager.IsPaused || item.IsBusy || !item.UpdatesOnItsOwn || IsInUse(item) || MustWait(item.Id))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        await _manager.InstallAsync(item, automatic: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warn(Source, "Automatic update of " + item.Id + " failed; trying again later: " + ex.Message);
+                        _autoInstallNotBefore[item.Id] = DateTime.UtcNow + AutoInstallRetry;
+                    }
+                }
+                HostUpdateViewModel host = Settings.HostUpdate;
+                if (host.UpdatesOnItsOwn && !host.IsConfirmOpen && MayRestart() && !MustWait(string.Empty)
+                    && !await host.UpdateAutomaticallyAsync(MayRestart))
+                {
+                    _autoInstallNotBefore[string.Empty] = DateTime.UtcNow + AutoInstallRetry;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(Source, "Automatic update failed", ex);
+                _autoInstallNotBefore[string.Empty] = DateTime.UtcNow + AutoInstallRetry;
+            }
+            finally
+            {
+                _isAutoInstalling = false;
+            }
+        }
+
+        private bool MayRestart() => !IsWindowInUse && !_manager.Items.Any(i => i.IsBusy);
+
+        private bool MustWait(string id) => _autoInstallNotBefore.TryGetValue(id, out DateTime notBefore) && DateTime.UtcNow < notBefore;
+
+        private void OpenNotes(ModuleItem item)
+        {
+            if (!ShowUpdated(item))
+            {
+                SelectedModule = item;
+                IsNotesTab = true;
+            }
+        }
+
+        private void OpenHostNotes()
+        {
+            UpdatedNotice notice = Settings.HostUpdate.UpdatedNotice();
+            if (notice == null)
+            {
+                Settings.HostUpdate.ShowCurrentNotes();
+                return;
+            }
+            Updated = notice;
+            AfterAnimation.Run(Settings.HostUpdate.MarkUpdateSeen);
+        }
+
+        /// <summary>Shows what the module's automatic updates brought, which also clears its green dot. False when there is nothing to show.</summary>
+        private bool ShowUpdated(ModuleItem item)
+        {
+            UpdatedNotice notice = item.UpdatedNotice();
+            if (notice == null)
+            {
+                return false;
+            }
+            Updated = notice;
+            MarkSeen(item);
+            return true;
+        }
+
+        private void MarkSeen(ModuleItem item)
+        {
+            if (item.WasUpdated)
+            {
+                AfterAnimation.Run(() => _manager.MarkUpdateSeen(item));
+            }
+        }
+
         private async Task CheckModuleUpdateAsync(ModuleItem item)
         {
             item.IsCheckingUpdate = true;
@@ -772,6 +950,10 @@ namespace SwissTechKnife.ViewModels
             finally
             {
                 item.IsCheckingUpdate = false;
+            }
+            if (item.IsBusy)
+            {
+                return; // Already installing on its own.
             }
             if (item.HasUpdate)
             {
@@ -878,12 +1060,19 @@ namespace SwissTechKnife.ViewModels
             }
         }
 
+        /// <summary>The user opens the module: its page and, after an automatic update, what changed.</summary>
         private void OpenModule(ModuleItem item)
         {
             if (item == null || !item.IsEnabled)
             {
                 return;
             }
+            OpenPage(item);
+            ShowUpdated(item); // After the page: a new version that does not start goes back to the one before.
+        }
+
+        private void OpenPage(ModuleItem item)
+        {
             SelectedModule = null;
             if (ReferenceEquals(item, _currentModule) && IsModulePageActive)
             {
@@ -957,7 +1146,7 @@ namespace SwissTechKnife.ViewModels
             _manager.Runtime.Deactivate(item.Id);
             _currentModule = null;
             IsStoreActive = true;
-            OpenModule(item);
+            OpenPage(item);
         }
 
         private async Task InstallAsync(ModuleItem item)
@@ -1010,7 +1199,7 @@ namespace SwissTechKnife.ViewModels
                 if (ReferenceEquals(_currentModule, item) && IsModulePageActive)
                 {
                     _currentModule = null;
-                    OpenModule(item);
+                    OpenPage(item);
                 }
             }
             if (_reloadSettingsAfterReload)
@@ -1063,6 +1252,10 @@ namespace SwissTechKnife.ViewModels
                 SettingsPage = null;
             }
             _manager.SetEnabled(item, enabled);
+            if (enabled)
+            {
+                _ = AutoInstallAsync();
+            }
         }
 
         private void NotifyPageHidden()

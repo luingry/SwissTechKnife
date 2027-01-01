@@ -57,17 +57,9 @@ namespace SwissTechKnife.Core
         /// <summary>What the update brings: notes after the running version up to the offered one, newest first.</summary>
         public static IReadOnlyList<ReleaseNote> NotesFor(HostRelease release, string runningVersion)
         {
-            if (!IsOffered(release, runningVersion) || release.ReleaseNotes == null)
-            {
-                return new ReleaseNote[0];
-            }
-            Version running = VersionText.ParseOrZero(runningVersion);
-            Version target = VersionText.ParseOrZero(release.Version);
-            return release.ReleaseNotes
-                .Where(n => n != null && VersionText.TryParse(n.Version, out _))
-                .Where(n => VersionText.ParseOrZero(n.Version) > running && VersionText.ParseOrZero(n.Version) <= target)
-                .OrderByDescending(n => VersionText.ParseOrZero(n.Version))
-                .ToList();
+            return IsOffered(release, runningVersion)
+                ? AutoUpdate.NotesBetween(release.ReleaseNotes, runningVersion, release.Version)
+                : new ReleaseNote[0];
         }
 
         /// <summary>The notes of exactly <paramref name="version"/>, from any host entry (what the running build brought).</summary>

@@ -73,6 +73,15 @@ The catalog's `"host"` entry advertises the latest SwissTechKnife:
 
 When a check finds a newer version, a toast and a badge in the title bar say so, and Settings shows a notice. Clicking the badge, or *Update* in Settings, shows the notes, downloads the installer to `%LOCALAPPDATA%\SwissTechKnife\downloads`, verifies SHA-256 (again right before running it) and starts it with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /STKUPDATE …`. The installer (`[Code]` in `installer/SwissTechKnife.iss`) writes a signal file once it runs elevated, the app then exits, the installer waits for the app's mutex, installs, and relaunches the app (success or failure). The next start reads `downloads/host-update.json` and reports the outcome; on failure the installer log path is shown.
 
+### Automatic updates
+
+With **Install updates automatically** on (`autoInstallUpdates` in `settings.json`), `ShellViewModel.AutoInstallAsync` installs what a check found, modules first and SwissTechKnife last. The rules live in `AutoUpdate` (Core):
+
+- A module follows the setting until its own switch differs from it (`autoUpdate` in `state.json`). Disabled modules and versions that failed to start on this PC are skipped.
+- A module whose page or details are open waits, and SwissTechKnife waits until its window is hidden, minimized or inactive for 5 minutes. What waits is looked at again every 2 minutes; a failed download after 30.
+- SwissTechKnife tries each version on its own only once (`autoUpdateTried`), so an installer that fails or a declined Windows prompt cannot loop. It comes back the way it was: hidden, minimized or without taking the focus (`reopenAs`).
+- `updatedFrom` keeps the version before the automatic updates not seen yet. It is the green dot; the popup shows the notes of every version since then and clears it.
+
 ## Releasing
 
 1. Bump `<Version>` in `Directory.Build.props` and commit.

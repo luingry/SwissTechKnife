@@ -38,6 +38,8 @@ namespace SwissTechKnife.Core
             ["Cancel"] = "Cancel",
             ["Update"] = "Update",
             ["WhatsNew"] = "What's new",
+            ["UpdatedTitle"] = "{0} was updated",
+            ["UpdatedAutomatically"] = "Updated automatically. Click to see what changed.",
             ["NoReleaseNotes"] = "This version has no published notes.",
 
             // Store
@@ -119,6 +121,8 @@ namespace SwissTechKnife.Core
             ["HostUpdateAvailable"] = "SwissTechKnife update available",
             ["CheckForUpdates"] = "Check for updates",
             ["CheckForUpdatesHint"] = "When to look for new modules and new versions of SwissTechKnife and its modules.",
+            ["AutoInstall"] = "Install updates automatically",
+            ["AutoInstallHint"] = "Installs new versions of SwissTechKnife and of its enabled modules as they come out. SwissTechKnife waits until you are not using its window, then closes and reopens on its own. Windows may ask for permission.",
             ["CheckNow"] = "Check now",
             ["RightAway"] = "Right away",
             ["Daily"] = "Daily",
@@ -189,6 +193,7 @@ namespace SwissTechKnife.Core
             ["TrayActiveModules"] = "Active",
             ["TrayInactiveModules"] = "Inactive",
             ["TrayToggleModule"] = "Enable {0}",
+            ["ModuleAutoInstallHint"] = "Installs new versions of this module as they come out, except while you have it open. Follows the SwissTechKnife setting until you change it here, and pauses while the module is disabled.",
             ["ModuleTrayIcon"] = "Show icon in the notification area",
             ["ModuleTrayIconHint"] = "Adds this module’s own icon with its commands. It stays while the module is enabled; turn the module off to remove it.",
         };
@@ -217,6 +222,8 @@ namespace SwissTechKnife.Core
             ["Cancel"] = "Cancelar",
             ["Update"] = "Atualizar",
             ["WhatsNew"] = "O que muda",
+            ["UpdatedTitle"] = "{0} foi atualizado",
+            ["UpdatedAutomatically"] = "Atualizado automaticamente. Clique para ver o que mudou.",
             ["NoReleaseNotes"] = "Esta versão não tem notas publicadas.",
 
             ["StoreSubtitle"] = "Instale só o que você usa. Cada módulo roda dentro do SwissTechKnife, no mesmo processo, e pode ser desativado ou removido a qualquer momento.",
@@ -293,6 +300,8 @@ namespace SwissTechKnife.Core
             ["HostUpdateAvailable"] = "Atualização do SwissTechKnife disponível",
             ["CheckForUpdates"] = "Verificar atualizações",
             ["CheckForUpdatesHint"] = "Quando procurar novos módulos e novas versões do SwissTechKnife e dos módulos.",
+            ["AutoInstall"] = "Instalar atualizações automaticamente",
+            ["AutoInstallHint"] = "Instala as novas versões do SwissTechKnife e dos módulos ativados assim que saem. O SwissTechKnife espera você não estar usando a janela, fecha e reabre sozinho. O Windows pode pedir permissão.",
             ["CheckNow"] = "Verificar agora",
             ["RightAway"] = "Na hora",
             ["Daily"] = "Diário",
@@ -360,6 +369,7 @@ namespace SwissTechKnife.Core
             ["TrayActiveModules"] = "Ativos",
             ["TrayInactiveModules"] = "Inativos",
             ["TrayToggleModule"] = "Ativar {0}",
+            ["ModuleAutoInstallHint"] = "Instala as novas versões deste módulo assim que saem, menos enquanto ele estiver aberto. Segue a opção do SwissTechKnife até você mudar aqui, e pausa enquanto o módulo estiver desativado.",
             ["ModuleTrayIcon"] = "Exibir ícone na barra de notificação",
             ["ModuleTrayIconHint"] = "Adiciona o ícone próprio deste módulo com os comandos dele. Ele fica enquanto o módulo estiver ativado; desative o módulo para removê-lo.",
         };

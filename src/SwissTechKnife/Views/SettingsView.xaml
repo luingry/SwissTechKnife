@@ -91,6 +91,14 @@
                                   SelectedValue="{Binding UpdateFrequency, Mode=TwoWay}" />
                     </Grid>
                     <Separator Margin="0,16" />
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoInstallUpdates, Mode=TwoWay}" AutomationProperties.Name="{infra:Loc AutoInstall}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:Loc AutoInstall}" Style="{StaticResource Text.BodyStrong}" />
+                            <TextBlock Text="{infra:Loc AutoInstallHint}"
+                                       Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Separator Margin="0,16" />
                     <Grid>
                         <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
                         <Button Style="{StaticResource Button.Secondary}" ui:Ui.Icon="&#xE72C;" Content="{infra:Loc CheckNow}" HorizontalAlignment="Right"

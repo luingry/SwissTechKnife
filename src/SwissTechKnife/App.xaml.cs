@@ -37,7 +37,8 @@ namespace SwissTechKnife
         protected override void OnStartup(StartupEventArgs e)
         {
             // --updated: started by the installer after a self-update (or after it failed); the old process may still be exiting.
-            bool relaunch = e.Args.Any(a => string.Equals(a, "--restart", StringComparison.OrdinalIgnoreCase) || string.Equals(a, "--updated", StringComparison.OrdinalIgnoreCase));
+            bool updated = e.Args.Any(a => string.Equals(a, "--updated", StringComparison.OrdinalIgnoreCase));
+            bool relaunch = updated || e.Args.Any(a => string.Equals(a, "--restart", StringComparison.OrdinalIgnoreCase));
             _instance = SingleInstance.Acquire(relaunch ? TimeSpan.FromSeconds(10) : TimeSpan.Zero);
             if (!_instance.IsOwner)
             {
@@ -102,6 +103,8 @@ namespace SwissTechKnife
             _manager = manager;
             _shell = shell;
             bool atLogin = e.Args.Any(a => string.Equals(a, StartupRegistration.StartupArgument, StringComparison.OrdinalIgnoreCase));
+            string reopenAs = updated ? _settings.Current.ReopenAs : null;
+            _settings.Current.ReopenAs = null;
 
             // First paint before any disk or network work.
             try
@@ -109,16 +112,18 @@ namespace SwissTechKnife
                 _window = new MainWindow(shell, _settings);
                 MainWindow = _window;
                 _window.HideOnClose = HideOnClose;
-                if (atLogin && _settings.Current.HideToTrayOnClose)
+                if ((atLogin && _settings.Current.HideToTrayOnClose) || reopenAs == ReopenHidden)
                 {
-                    // Started with Windows and kept in the notification area: no window until the user asks.
+                    // Kept in the notification area, at sign-in or as it was before an update: no window until the user asks.
                 }
                 else
                 {
-                    if (atLogin)
+                    if (atLogin || reopenAs == ReopenMinimized)
                     {
                         _window.WindowState = WindowState.Minimized;
                     }
+                    // An update that ran behind the user's back does not take the keyboard from what they are doing.
+                    _window.ShowActivated = reopenAs == null;
                     _window.Show();
                 }
             }
@@ -283,15 +288,23 @@ namespace SwissTechKnife
             }
         }
 
+        private const string ReopenHidden = "hidden";
+        private const string ReopenMinimized = "minimized";
+        private const string ReopenInactive = "inactive";
         private System.Threading.Timer _exitWatchdog;
 
         /// <summary>
         /// The installer is waiting for this process to release its mutex. A module that hangs while stopping must not
         /// hold the update back, so the process is ended outright if the normal exit takes too long.
         /// </summary>
-        private void ExitForUpdate()
+        private void ExitForUpdate(bool automatic)
         {
             _guard.Exiting();
+            _settings.Current.ReopenAs = _window?.IsVisible != true ? ReopenHidden
+                : _window.WindowState == WindowState.Minimized ? ReopenMinimized
+                : automatic ? ReopenInactive
+                : null;
+            _settings.Save();
             _exitWatchdog = new System.Threading.Timer(_ =>
             {
                 Log.Warn(Source, "Exit for the update is taking too long; ending the process");

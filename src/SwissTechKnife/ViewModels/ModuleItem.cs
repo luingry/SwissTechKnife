@@ -38,6 +38,7 @@ namespace SwissTechKnife.ViewModels
         private ImageSource _iconImage;
         private bool? _pendingActive;
         private bool? _pendingTrayIcon;
+        private bool? _pendingAutoUpdate;
 
         public ModuleItem(string id)
         {
@@ -212,6 +213,51 @@ namespace SwissTechKnife.ViewModels
             }
         }
 
+        /// <summary>Set by the manager: persists the automatic update switch.</summary>
+        public Action<ModuleItem, bool> AutoUpdateHandler { get; set; }
+
+        /// <summary>Set by the shell: what the switch shows until the user flips it.</summary>
+        public Func<bool> AutoUpdateDefault { get; set; }
+
+        /// <summary>Two-way target for "Install updates automatically".</summary>
+        public bool InstallsUpdates
+        {
+            get => _pendingAutoUpdate ?? AutoUpdate.IsOn(_installed, AutoUpdateDefault?.Invoke() == true);
+            set
+            {
+                if (value == InstallsUpdates)
+                {
+                    return;
+                }
+                _pendingAutoUpdate = value;
+                OnPropertyChanged(nameof(InstallsUpdates));
+                Infrastructure.AfterAnimation.Run(() =>
+                {
+                    bool target = _pendingAutoUpdate ?? InstallsUpdates;
+                    _pendingAutoUpdate = null;
+                    if (IsInstalled && target != InstallsUpdates)
+                    {
+                        AutoUpdateHandler?.Invoke(this, target);
+                    }
+                    OnPropertyChanged(nameof(InstallsUpdates));
+                });
+            }
+        }
+
+        /// <summary>The SwissTechKnife setting changed.</summary>
+        public void RefreshInstallsUpdates() => OnPropertyChanged(nameof(InstallsUpdates));
+
+        /// <summary>The catalog's version may be installed without asking.</summary>
+        public bool UpdatesOnItsOwn => HasUpdate && AutoUpdate.Allows(_installed, _catalogEntry.Version, AutoUpdateDefault?.Invoke() == true);
+
+        /// <summary>Updated on its own and not looked at yet: the green dot next to the version.</summary>
+        public bool WasUpdated => IsInstalled && AutoUpdate.IsUnseen(_installed.UpdatedFrom, _installed.Version);
+
+        /// <summary>What those updates brought, or null.</summary>
+        public UpdatedNotice UpdatedNotice() => WasUpdated
+            ? new UpdatedNotice(this, Name, _installed.UpdatedFrom, _installed.Version, (_catalogEntry ?? _installed.Entry)?.ReleaseNotes, RestartRequired ? RestartReason : null)
+            : null;
+
         /// <summary>Notes for every version up to the current one, newest first; the current is flagged.</summary>
         public IReadOnlyList<ReleaseNoteView> ReleaseNotes
         {
@@ -232,16 +278,9 @@ namespace SwissTechKnife.ViewModels
         {
             get
             {
-                if (!HasUpdate)
-                {
-                    return new ReleaseNoteView[0];
-                }
-                Version installed = Core.VersionText.ParseOrZero(_installed.Version);
-                Version target = Core.VersionText.ParseOrZero(_catalogEntry.Version);
-                return Notes()
-                    .Where(n => Core.VersionText.ParseOrZero(n.Version) > installed && Core.VersionText.ParseOrZero(n.Version) <= target)
-                    .Select(n => new ReleaseNoteView(n, false))
-                    .ToList();
+                return HasUpdate
+                    ? AutoUpdate.NotesBetween(_catalogEntry.ReleaseNotes, _installed.Version, _catalogEntry.Version).Select(n => new ReleaseNoteView(n, false)).ToList()
+                    : new List<ReleaseNoteView>();
             }
         }
 

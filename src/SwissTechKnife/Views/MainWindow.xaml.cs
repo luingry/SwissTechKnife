@@ -43,6 +43,10 @@ namespace SwissTechKnife.Views
             };
             SourceInitialized += OnSourceInitialized;
             StateChanged += (s, e) => UpdateMaximizedState();
+            StateChanged += (s, e) => ReportUse();
+            IsVisibleChanged += (s, e) => ReportUse();
+            Activated += (s, e) => ReportUse();
+            Deactivated += (s, e) => ReportUse();
             Closing += OnClosing;
             PreviewKeyDown += OnPreviewKeyDown;
             UpdateMaximizedState();
@@ -73,6 +77,9 @@ namespace SwissTechKnife.Views
             Topmost = false;
             Focus();
         }
+
+        /// <summary>Automatic updates stay out of the way of a window that is being used.</summary>
+        private void ReportUse() => _shell.WindowChanged(IsVisible && WindowState != WindowState.Minimized, IsActive);
 
         private void OnSourceInitialized(object sender, EventArgs e)
         {
@@ -117,6 +124,16 @@ namespace SwissTechKnife.Views
                         Dialog.CloseConfirm();
                     }
                     break;
+                case nameof(ShellViewModel.IsUpdatedOpen):
+                    if (_shell.IsUpdatedOpen)
+                    {
+                        UpdatedDialog.Open(_shell.Updated);
+                    }
+                    else
+                    {
+                        UpdatedDialog.Close();
+                    }
+                    break;
                 case nameof(ShellViewModel.IsDialogOpen):
                     if (_shell.IsDialogOpen)
                     {
@@ -141,7 +158,12 @@ namespace SwissTechKnife.Views
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && _shell.Settings.HostUpdate.IsConfirmOpen)
+            if (e.Key == Key.Escape && _shell.IsUpdatedOpen)
+            {
+                _shell.CloseTopOverlay();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _shell.Settings.HostUpdate.IsConfirmOpen)
             {
                 _shell.Settings.HostUpdate.IsConfirmOpen = false;
                 e.Handled = true;
@@ -205,6 +227,10 @@ namespace SwissTechKnife.Views
                 return;
             }
             Rect bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            if (double.IsNaN(bounds.Left) || double.IsInfinity(bounds.Left))
+            {
+                return; // Never shown (started hidden): the saved placement is still the right one.
+            }
             _settings.Current.Window = new WindowPlacement
             {
                 Left = bounds.Left,
