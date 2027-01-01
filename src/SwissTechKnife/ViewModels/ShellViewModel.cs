@@ -116,6 +116,7 @@ namespace SwissTechKnife.ViewModels
             ShowSettingsCommand = new RelayCommand(_ => ShowSettings());
             ShowTabCommand = new RelayCommand(p => { Tab = (StoreTab)p; ShowStore(); });
             OpenDetailsCommand = new RelayCommand(p => SelectedModule = p as ModuleItem, p => p is ModuleItem);
+            OpenCardCommand = new RelayCommand(p => OpenCard((ModuleItem)p), p => p is ModuleItem);
             OpenNotesCommand = new RelayCommand(p => { SelectedModule = (ModuleItem)p; IsNotesTab = true; }, p => p is ModuleItem);
             OpenModuleSettingsCommand = new RelayCommand(p => { SelectedModule = (ModuleItem)p; IsSettingsTab = true; }, p => p is ModuleItem m && m.HasSettings);
             CloseDetailsCommand = new RelayCommand(_ => SelectedModule = null);
@@ -162,6 +163,9 @@ namespace SwissTechKnife.ViewModels
         public SettingsViewModel Settings { get; }
         public ICommand ShowTabCommand { get; }
         public ICommand OpenDetailsCommand { get; }
+
+        /// <summary>Click on a store card: an enabled module opens, as from the sidebar; any other one shows its details.</summary>
+        public ICommand OpenCardCommand { get; }
 
         /// <summary>Version link: the details dialog on its Release notes tab (Description when there are none).</summary>
         public ICommand OpenNotesCommand { get; }
@@ -855,6 +859,18 @@ namespace SwissTechKnife.ViewModels
             Settings.Refresh();
             IsStoreActive = false;
             IsSettingsActive = true;
+        }
+
+        private void OpenCard(ModuleItem item)
+        {
+            if (item.IsEnabled)
+            {
+                OpenModule(item);
+            }
+            else
+            {
+                SelectedModule = item;
+            }
         }
 
         private void OpenModule(ModuleItem item)
