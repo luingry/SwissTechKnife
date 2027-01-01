@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/worker.test.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "webhooks": "node webhooks.mjs"
   },
   "devDependencies": {
     "miniflare": "5.20261217.1",

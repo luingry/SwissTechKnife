@@ -47,19 +47,20 @@ npm ci
 npm test
 npx wrangler deploy
 npx wrangler secret put GITHUB_TOKEN
-npx wrangler secret put WEBHOOK_SECRET
+npm run webhooks
 ```
 
 - `GITHUB_TOKEN`: fine-grained PAT with **Actions: Read and write** on `luingry/SwissTechKnife`.
-- `WEBHOOK_SECRET`: a long random text, the same one in every webhook.
+- `WEBHOOK_SECRET`: what GitHub signs its webhooks with. `npm run webhooks` makes and sets it.
 
 Both live only as Worker secrets; never put them in `wrangler.toml` or the logs. A deploy drops every connection; apps come
 back within seconds.
 
 ### Webhooks
 
-In **Settings > Webhooks** of each repository: payload URL `https://stk-catalog-worker.luingry-winputlan.workers.dev/github`,
-content type `application/json`, the secret above, and a single event: **Pushes** here, **Releases** in a module's repository.
+`npm run webhooks` gives this repository (`push`) and every module's repository in the catalog (`release`) its webhook, with a
+new secret each time. **Run it after adding a module to the catalog**; until then that module's releases are found by the
+cron, up to a minute later. It needs `gh` signed in with admin rights on the repositories.
 
 The address is also in the app (`UpdateListener.DefaultEndpoint`): changing it needs a release, and older versions go back
 to checking every 2 minutes.
