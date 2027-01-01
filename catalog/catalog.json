@@ -1011,11 +1011,20 @@
       "iconBackground": "#2B2825",
       "minHostVersion": "0.7.1",
       "homepage": "https://github.com/luingry/Pomegrid",
-      "version": "0.2.3",
-      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.3/pomegrid-0.2.3.zip",
-      "sha256": "9eaf76ba02074d95b56217c3a6c0fa17d95132a87a2c545511327881105be739",
-      "size": 768505,
+      "version": "0.2.4",
+      "package": "https://github.com/luingry/Pomegrid/releases/download/v0.2.4/pomegrid-0.2.4.zip",
+      "sha256": "60584d4b67dfafd935c9a314971abb3cc697d6dd6d9c816e8f539da873fd64b8",
+      "size": 773283,
       "releaseNotes": [
+        {
+          "version": "0.2.4",
+          "date": "2027-01-01",
+          "notes": [
+            "AI agents inside Claude for Windows get the real size of AppData and its folders. Before, they got the size of a private copy of the app.",
+            "AI agents can also ask about folders that Windows does not let them open.",
+            "After the update, open Pomegrid and accept the update of the service: the agents use the copy that comes with it."
+          ]
+        },
         {
           "version": "0.2.3",
           "date": "2027-01-01",
